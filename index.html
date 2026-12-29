@@ -93,6 +93,7 @@ html, body {
   position: absolute; inset: -3%;
   background:
     linear-gradient(180deg, rgba(2,6,23,0.34) 0%, rgba(2,6,23,0.18) 45%, rgba(2,6,23,0.78) 100%),
+    url("title-art.jpg"),
     url("title-clash.jpg"),
     radial-gradient(circle at 28% 50%, rgba(245,158,11,0.55), transparent 45%),
     radial-gradient(circle at 72% 50%, rgba(56,189,248,0.52), transparent 45%);
@@ -328,7 +329,34 @@ html, body {
 #battleScreen.has-3d #bEnemyFb,
 #battleScreen.has-3d #bPlayerImg,
 #battleScreen.has-3d #bPlayerFb,
-#battleScreen.has-3d #bPlayerBack3d { display: none !important; }
+#battleScreen.has-3d #bPlayerBack3d,
+#battleScreen.has-3d #bEnemyWaitBall,
+#battleScreen.has-3d #bPlayerWaitBall { display: none !important; }
+/* V25 FIX 1, 2 & 4: Active 2D Animated Sprite Overlay (transparent, zero white panel, native live GIF playback!) */
+#battleScreen.mode-2d #bEnemyImg,
+#battleScreen.mode-2d #bPlayerImg {
+  display: block !important;
+  animation: none;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  transform-origin: bottom center;
+  will-change: transform, left, top;
+  pointer-events: none;
+}
+#battleScreen.mode-2d #bPlayerBack3d,
+#battleScreen.mode-2d #bEnemyFb,
+#battleScreen.mode-2d #bPlayerFb { display: none !important; }
+.b-sprite.pending, .b-sprite.entrance-hide { opacity: 0 !important; visibility: hidden !important; }
+.b-wait-ball {
+  position: absolute; z-index: 4; width: 48px; height: 48px;
+  background: transparent !important; pointer-events: none; display: none;
+  transform: translate(-50%, -100%);
+  animation: waitBallSpin 0.9s linear infinite;
+}
+@keyframes waitBallSpin { from { transform: translate(-50%, -100%) rotate(0deg); } to { transform: translate(-50%, -100%) rotate(360deg); } }
 .b-hud {
   position: absolute; z-index: 10; background: rgba(255,255,255,0.96); color: #0f172a;
   border: 2px solid #cbd5e1; border-radius: 14px; padding: 10px 14px; width: min(296px, 46vw);
@@ -611,12 +639,18 @@ html, body {
         <div class="sub"><span id="bEnemyHpText">20/20</span><span class="b-status" id="bEnemyStatus"></span></div>
       </div>
 
-      <!-- Normalized Fallback Sprites (anchored bottom-center on fixed per-species frames!) -->
-      <img id="bEnemyImg" class="b-sprite" alt="Enemy" />
+      <!-- Live Animated DOM Sprites (V25: real animated GIFs projected onto 3D pads; transparent wait Poké Balls while loading!) -->
+      <div id="bEnemyWaitBall" class="b-wait-ball" aria-hidden="true">
+        <svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="44" fill="#fff" stroke="#1e293b" stroke-width="6"/><path d="M6 50a44 44 0 0 1 88 0" fill="#ef4444" stroke="#1e293b" stroke-width="6"/><path d="M6 50h88" stroke="#1e293b" stroke-width="6"/><circle cx="50" cy="50" r="13" fill="#fff" stroke="#1e293b" stroke-width="6"/></svg>
+      </div>
+      <img id="bEnemyImg" class="b-sprite pending" alt="Enemy" />
       <div id="bEnemyFb" class="b-sprite b-fb"></div>
       <div id="bBallAnim" class="b-ball-anim"></div>
 
-      <img id="bPlayerImg" class="b-sprite" alt="Player" />
+      <div id="bPlayerWaitBall" class="b-wait-ball" aria-hidden="true">
+        <svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="44" fill="#fff" stroke="#1e293b" stroke-width="6"/><path d="M6 50a44 44 0 0 1 88 0" fill="#ef4444" stroke="#1e293b" stroke-width="6"/><path d="M6 50h88" stroke="#1e293b" stroke-width="6"/><circle cx="50" cy="50" r="13" fill="#fff" stroke="#1e293b" stroke-width="6"/></svg>
+      </div>
+      <img id="bPlayerImg" class="b-sprite pending" alt="Player" />
       <div id="bPlayerBack3d"></div>
       <div id="bPlayerFb" class="b-sprite b-fb"></div>
 
@@ -1293,6 +1327,29 @@ window.POKE = window.POKE || {};
   P.CDN_CRY_LATEST = (id) => `${P.CDN_CRIES}/latest/${id}.ogg`;
   P.CDN_CRY_LEGACY = (id) => `${P.CDN_CRIES}/legacy/${id}.ogg`;
 
+  // V25 FIX 4: Pokémon Showdown animated GIFs (verified live Dec 29, 2026: ani/, ani-back/, ani-shiny/, ani-back-shiny/!)
+  // NOTE: Showdown does NOT send Access-Control-Allow-Origin, so image loads MUST use native <img>/Image(), NOT fetch(cors)!
+  const SHOWDOWN_SLUG_OVERRIDES = {
+    "rotom-wash": "rotom-wash",
+    "indeedee-f": "indeedee-f",
+    "paldean-wooper": "wooper-paldea",
+    "nidoran-f": "nidoranf",
+    "nidoran-m": "nidoranm"
+  };
+  P.toShowdownSlug = function (speciesIdOrDex) {
+    let key = String(speciesIdOrDex || "").toLowerCase().trim();
+    if (/^\d+$/.test(key) && P.SPECIES) {
+      const hit = Object.keys(P.SPECIES).find((k) => P.SPECIES[k] && P.SPECIES[k].dex === Number(key));
+      if (hit) key = hit;
+    }
+    if (SHOWDOWN_SLUG_OVERRIDES[key]) return SHOWDOWN_SLUG_OVERRIDES[key];
+    return key.replace(/[^a-z0-9]/g, "");
+  };
+  P.CDN_SHOWDOWN_ANI = (sp) => `https://play.pokemonshowdown.com/sprites/ani/${P.toShowdownSlug(sp)}.gif`;
+  P.CDN_SHOWDOWN_BACK_ANI = (sp) => `https://play.pokemonshowdown.com/sprites/ani-back/${P.toShowdownSlug(sp)}.gif`;
+  P.CDN_SHOWDOWN_SHINY_ANI = (sp) => `https://play.pokemonshowdown.com/sprites/ani-shiny/${P.toShowdownSlug(sp)}.gif`;
+  P.CDN_SHOWDOWN_SHINY_BACK_ANI = (sp) => `https://play.pokemonshowdown.com/sprites/ani-back-shiny/${P.toShowdownSlug(sp)}.gif`;
+
   P.recordMissingLocal = function (species, file, fallbackUrl) {
     const key = `${species}|${file}`;
     if (_missingLocalSet.has(key)) return;
@@ -1486,32 +1543,107 @@ window.POKE = window.POKE || {};
       return work;
     },
 
-    // Helper for <img> elements: local file first (no queue slot), then CDN fallback urls queued politely!
-    loadImageWithFallback(imgEl, urls, speciesLabel, onAllFailed) {
+    // Helper for <img> elements: local file first -> queued jsDelivr blob (429 retry, CORS ok) OR queued native Image() for Showdown!
+    // Keeps imgEl transparent (.pending) until an actual frame loads — white/broken box is impossible!
+    _blobUrlCache: new Map(),
+    _imgStatusCache: new Map(), // url -> "ok" | "fail"
+    _loadNativeImageQueued(url) {
+      if (this._imgStatusCache.get(url) === "ok") return Promise.resolve(true);
+      if (this._imgStatusCache.get(url) === "fail") return Promise.resolve(false);
+      return this._enqueue(async () => {
+        const retries = this.retryDelaysMs;
+        for (let attempt = 0; attempt <= retries.length; attempt++) {
+          this.stats.networkRequests++;
+          const ok = await new Promise((resolve) => {
+            if (typeof Image === "undefined") return resolve(true);
+            const probe = new Image();
+            const timer = setTimeout(() => resolve(false), 8000);
+            probe.onload = () => { clearTimeout(timer); resolve(true); };
+            probe.onerror = () => { clearTimeout(timer); resolve(false); };
+            probe.src = url;
+          });
+          if (ok) { this._imgStatusCache.set(url, "ok"); return true; }
+          if (attempt < retries.length) {
+            this.stats.retries++;
+            await delay(retries[attempt]);
+          }
+        }
+        this._imgStatusCache.set(url, "fail");
+        this.stats.failed++;
+        return false;
+      });
+    },
+    loadImageWithFallback(imgEl, urls, speciesLabel, onAllFailed, opts = {}) {
       if (!imgEl || !Array.isArray(urls) || !urls.length) {
         if (onAllFailed) onAllFailed();
         return;
       }
+      const reqKey = opts.key || "";
+      if (reqKey && imgEl.dataset && imgEl.dataset.v25Key === reqKey && imgEl.dataset.v25Loaded === "1") {
+        if (opts.onLoaded) opts.onLoaded(imgEl.src);
+        return; // Keep already-playing animated GIF running uninterrupted!
+      }
+      if (imgEl.dataset && reqKey) { imgEl.dataset.v25Key = reqKey; imgEl.dataset.v25Loaded = "0"; }
+      const reqSeq = (Number(imgEl.dataset && imgEl.dataset.v25Seq) || 0) + 1;
+      if (imgEl.dataset) imgEl.dataset.v25Seq = String(reqSeq);
+      if (imgEl.classList) imgEl.classList.add("pending");
+
+      const stale = () => imgEl.dataset && Number(imgEl.dataset.v25Seq) !== reqSeq;
+      const markDone = (finalUrl) => {
+        if (stale()) return;
+        if (imgEl.dataset) { imgEl.dataset.v25Loaded = "1"; imgEl.dataset.v25Url = finalUrl; }
+        if (imgEl.classList) imgEl.classList.remove("pending");
+        if (opts.onLoaded) opts.onLoaded(finalUrl);
+      };
+
       let idx = 0;
       const tryNext = () => {
+        if (stale()) return;
         if (idx >= urls.length) {
+          if (imgEl.classList) imgEl.classList.add("pending");
           if (onAllFailed) onAllFailed();
           return;
         }
         const url = urls[idx++];
         const isLocal = this.isLocalUrl(url);
+        const isShowdown = /play\.pokemonshowdown\.com/i.test(url);
         if (isLocal) {
+          imgEl.onload = () => markDone(url);
           imgEl.onerror = () => {
+            if (stale()) return;
             if (idx < urls.length) P.recordMissingLocal(speciesLabel, url, urls[idx]);
             tryNext();
           };
           imgEl.src = url;
+        } else if (isShowdown) {
+          // Native Image() (no CORS block!) gated through max-4 queue + 1s/3s/9s retry!
+          this._loadNativeImageQueued(url).then((ok) => {
+            if (stale()) return;
+            if (!ok) { tryNext(); return; }
+            imgEl.onload = () => markDone(url);
+            imgEl.onerror = () => tryNext();
+            imgEl.src = url;
+            if (imgEl.complete && imgEl.naturalWidth > 0) markDone(url);
+          });
         } else {
-          // Route remote image through single polite queue & retry HTTP 429/5xx!
+          // jsDelivr CDN: full HTTP status + 429/5xx retry via AssetQueue -> cached live blob URL (GIF keeps animating!)
+          const cachedBlob = this._blobUrlCache.get(url);
+          if (cachedBlob) {
+            imgEl.onload = () => markDone(url);
+            imgEl.onerror = () => tryNext();
+            imgEl.src = cachedBlob;
+            if (imgEl.complete && imgEl.naturalWidth > 0) markDone(url);
+            return;
+          }
           this.fetch(url, { responseType: "blob", allowRetryFailed: true }).then((res) => {
+            if (stale()) return;
             if (res && res.ok && res.data && typeof URL !== "undefined" && URL.createObjectURL) {
+              const objUrl = URL.createObjectURL(res.data);
+              this._blobUrlCache.set(url, objUrl);
+              imgEl.onload = () => markDone(url);
               imgEl.onerror = () => tryNext();
-              imgEl.src = URL.createObjectURL(res.data);
+              imgEl.src = objUrl;
+              if (imgEl.complete && imgEl.naturalWidth > 0) markDone(url);
             } else {
               tryNext();
             }
@@ -1521,25 +1653,35 @@ window.POKE = window.POKE || {};
       tryNext();
     },
 
-    // Build ordered sprite chain: local assets/ first -> Part A jsDelivr CDN fallback!
+    // Build ordered sprite chain: local assets/ FIRST -> Gen 5 animated (1..649) -> Showdown animated (650+ & backup) -> static!
     getSpriteChain(dex, opts = {}) {
       const o = opts || {};
+      const spKey = o.speciesId || dex;
       const list = [];
+      const push = (u) => { if (u && !list.includes(u)) list.push(u); };
       const add = (local, cdn) => {
-        if (P.LOCAL_ASSETS_ENABLED && local) list.push(local);
-        if (cdn) list.push(cdn);
+        if (P.LOCAL_ASSETS_ENABLED && local) push(local);
+        if (cdn) push(cdn);
       };
       if (o.backView) {
         if (o.shiny) {
           if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.animShinyBack(dex), P.CDN_SPRITE_SHINY_BACK_ANIM(dex));
+          else if (P.LOCAL_ASSETS_ENABLED) push(P.LOCAL_SPRITE_PATHS.animShinyBack(dex));
+          push(P.CDN_SHOWDOWN_SHINY_BACK_ANI(spKey));
           add(P.LOCAL_SPRITE_PATHS.shinyBack(dex), P.CDN_SPRITE_SHINY_BACK_STATIC(dex));
-          add(P.LOCAL_SPRITE_PATHS.back(dex), P.CDN_SPRITE_BACK_STATIC(dex));
+          if (o.allowRegularFallback) add(P.LOCAL_SPRITE_PATHS.back(dex), P.CDN_SPRITE_BACK_STATIC(dex));
         } else {
           if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.animBack(dex), P.CDN_SPRITE_BACK_ANIM(dex));
+          else if (P.LOCAL_ASSETS_ENABLED) push(P.LOCAL_SPRITE_PATHS.animBack(dex));
+          push(P.CDN_SHOWDOWN_BACK_ANI(spKey));
           add(P.LOCAL_SPRITE_PATHS.back(dex), P.CDN_SPRITE_BACK_STATIC(dex));
         }
       } else if (o.shiny) {
-        if (dex <= 649 && !o.preferArt) add(P.LOCAL_SPRITE_PATHS.animShiny(dex), P.CDN_SPRITE_SHINY_ANIM(dex));
+        if (!o.preferArt) {
+          if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.animShiny(dex), P.CDN_SPRITE_SHINY_ANIM(dex));
+          else if (P.LOCAL_ASSETS_ENABLED) push(P.LOCAL_SPRITE_PATHS.animShiny(dex));
+          push(P.CDN_SHOWDOWN_SHINY_ANI(spKey));
+        }
         add(null, P.CDN_SPRITE_SHINY_ART(dex));
         add(P.LOCAL_SPRITE_PATHS.shiny(dex), P.CDN_SPRITE_SHINY_STATIC(dex));
         if (o.allowRegularFallback) add(P.LOCAL_SPRITE_PATHS.front(dex), P.CDN_SPRITE_FRONT_STATIC(dex));
@@ -1548,6 +1690,8 @@ window.POKE = window.POKE || {};
         add(P.LOCAL_SPRITE_PATHS.front(dex), P.CDN_SPRITE_FRONT_STATIC(dex));
       } else {
         if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.anim(dex), P.CDN_SPRITE_ANIM(dex));
+        else if (P.LOCAL_ASSETS_ENABLED) push(P.LOCAL_SPRITE_PATHS.anim(dex));
+        push(P.CDN_SHOWDOWN_ANI(spKey));
         add(null, P.CDN_SPRITE_ART(dex));
         add(P.LOCAL_SPRITE_PATHS.front(dex), P.CDN_SPRITE_FRONT_STATIC(dex));
       }
@@ -4277,8 +4421,8 @@ window.POKE = window.POKE || {};
   const MODEL_BASE = P.CDN_MODELS || "https://cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@main/models/opt";
   const DRACO_DECODER_PATH = P.DRACO_DECODER_PATH || "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/";
 
-  // V19 PART 6: SINGLE PRESENTATION SWITCH ("3d" active | flip to "2d" ONLY on owner's "revert"!)
-  P.PRESENTATION_MODE = "3d";
+  // V25 FIX 1: SINGLE PRESENTATION SWITCH ("2d" ACTIVE per owner revert order; flip to "3d" to restore full 3D GLB mode!)
+  P.PRESENTATION_MODE = "2d";
   P.DRACO_DECODER_PATH = DRACO_DECODER_PATH;
   P.MODEL_URL_PATTERN = `${MODEL_BASE}/regular/{dexId}.glb`;
   P.MODEL_LOAD_LOG = [];
@@ -4556,7 +4700,7 @@ window.POKE = window.POKE || {};
     const sp = P.SPECIES && P.SPECIES[speciesId];
     if (!sp || typeof THREE === "undefined") { if (onAllFailed) onAllFailed(); return null; }
     const urls = (P.AssetQueue && P.AssetQueue.getSpriteChain)
-      ? P.AssetQueue.getSpriteChain(sp.dex, { backView: !!backView, shiny: !!shiny, allowRegularFallback: false })
+      ? P.AssetQueue.getSpriteChain(sp.dex, { speciesId, backView: !!backView, shiny: !!shiny, allowRegularFallback: false })
       : [shiny ? P.SPRITE_SHINY_STATIC(sp.dex) : (backView ? P.SPRITE_BACK_STATIC(sp.dex) : P.SPRITE_FRONT_STATIC(sp.dex))];
 
     const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.08, color: fading ? 0x9ca3af : 0xffffff });
@@ -4724,8 +4868,12 @@ window.POKE = window.POKE || {};
       root.userData.mode = "glb";
     };
 
-    // Part 6: Single 2D Revert Switch (uses local-first sprites too!)
+    // Part 6 / V25 Fix 1 & 4: In 2D mode, Battle3D mounts anchor-only when live DOM <img> overlay plays animated GIFs!
     if (P.PRESENTATION_MODE === "2d") {
+      if (o.inBattleOverlay) {
+        root.userData.mode = "overlay-2d";
+        return root;
+      }
       mountBillboard();
       return root;
     }
@@ -5284,6 +5432,10 @@ window.POKE = window.POKE || {};
         // Oasis / Glasswater lake + bridge! — Fix 6!
         fillRect(rm, 4, 12, 18, 4, TILE.WATER);
         fillRect(rm, 11, 12, 4, 4, TILE.BRIDGE);
+      } else if (rKey === "route13") {
+        // V26 Decision 4: Misty Moonlit Fen pond & postgame Yveltal roost (clear of road & doors!)
+        fillRect(rm, 16, 17, 6, 4, TILE.WATER);
+        rm.interactables.push({ id: "yveltal_roost", type: "yveltal_roost", x: 18, y: 22, label: "Moonlit Fen Roost — A dark crimson presence lingers beside the misty water." });
       } else if (rKey === "route20") {
         fillRect(rm, 2, 4, 8, 18, TILE.WATER);
         fillRect(rm, 16, 4, 8, 18, TILE.WATER);
@@ -7469,7 +7621,7 @@ window.POKE = window.POKE || {};
     return mon;
   };
 
-  // Local-first + queued CDN sprite fallback (NEVER emits unqueued parallel bursts!)
+  // Local-first + Showdown 650+ + queued CDN sprite fallback (NEVER emits unqueued parallel bursts!)
   const _baseSetSprite = P.setSpriteWithFallback;
   P.setSpriteWithFallback = function (imgEl, speciesId, fallbackEl, fading = false, preferArt = false, shiny = false) {
     const sp = P.SPECIES[speciesId];
@@ -7483,11 +7635,17 @@ window.POKE = window.POKE || {};
     imgEl.style.filter = fading ? "grayscale(100%) brightness(0.92)" : "none";
     imgEl.alt = (shiny ? "Shiny " : "") + sp.name;
     if (P.AssetQueue && P.AssetQueue.getSpriteChain) {
-      const chain = P.AssetQueue.getSpriteChain(sp.dex, { shiny: !!shiny, preferArt: !!preferArt, backView: false, allowRegularFallback: false });
+      const chain = P.AssetQueue.getSpriteChain(sp.dex, { speciesId, shiny: !!shiny, preferArt: !!preferArt, backView: false, allowRegularFallback: false });
+      const key = `${speciesId}_${shiny ? "s" : "r"}_f_${preferArt ? "a" : "g"}`;
       P.AssetQueue.loadImageWithFallback(imgEl, chain, speciesId, () => {
+        if (P.PRESENTATION_MODE === "2d") {
+          // V25 Fix 2: NEVER show a fallback white/colored rounded box in 2D mode — stay on wait Poké Ball!
+          imgEl.classList.add("pending");
+          return;
+        }
         imgEl.style.display = "none";
         if (fallbackEl) fallbackEl.style.display = "flex";
-      });
+      }, { key });
       return;
     }
     if (!shiny && _baseSetSprite) return _baseSetSprite(imgEl, speciesId, fallbackEl, fading, preferArt);
@@ -7708,9 +7866,10 @@ window.POKE = window.POKE || {};
   };
 
   // -------------------------------------------------------------------------
-  // SECTION 4 — BREEDING & EGGS (Bellwether Town Day Care — owner default!)
+  // SECTION 4 — BREEDING & EGGS (Bellwether Town Day Care — CONFIRMED FINAL, V26 Decision 2)
   // -------------------------------------------------------------------------
-  P.DAY_CARE_TOWN = "bellwether"; // Default: second town (flagged for owner approval!)
+  P.FOLLOWER_ENABLED = false; // V26 Decision 1: Permanently removed (FINAL).
+  P.DAY_CARE_TOWN = "bellwether"; // V26 Decision 2: Bellwether Town confirmed final.
   P.EGG_GROUPS = {
     ditto: ["ditto"],
     solgaleo: ["undiscovered"], lunala: ["undiscovered"], necrozma: ["undiscovered"],
@@ -8048,7 +8207,37 @@ window.POKE = window.POKE || {};
     default:[["tentacool",60],["wingull",40]]
   };
 
-  // Editable In-Game NPC Trades (4 proposed defaults — flagged for owner approval!)
+  // Verified PokéAPI core-series data for V26 Featured Legendaries: Xerneas (#716) & Yveltal (#717)
+  // (Neither is shiny-locked! Bible story legendaries Solgaleo/Lunala/Necrozma keep their roles & locks.)
+  if (P.MOVES) {
+    if (!P.MOVES.geomancy)     P.MOVES.geomancy     = { name: "Geomancy",      type: "Fairy",  cat: "Status",  power: 0,   acc: 100, pp: 10, stat: { target: "self", key: "spa", delta: 2 } };
+    if (!P.MOVES.oblivionWing) P.MOVES.oblivionWing = { name: "Oblivion Wing", type: "Flying", cat: "Special", power: 80,  acc: 100, pp: 10, drain: 0.75 };
+    if (!P.MOVES.darkPulse)    P.MOVES.darkPulse    = { name: "Dark Pulse",    type: "Dark",   cat: "Special", power: 80,  acc: 100, pp: 15 };
+  }
+  if (P.SPECIES && P.SPECIES.xerneas) {
+    Object.assign(P.SPECIES.xerneas, {
+      types: ["Fairy"], color: "#38bdf8",
+      stats: { hp: 126, atk: 131, def: 95, spa: 131, spd: 98, spe: 99 },
+      catchRate: 45, baseExp: 306, baseHappiness: 0, genderRate: -1, height: 30, weight: 2150,
+      evYield: { stat: "hp", val: 3 }, abilities: ["Fairy Aura"], hiddenAbility: "Fairy Aura",
+      learnset: [[1,"tackle"],[5,"moonblast"],[35,"dazzlingGleam"],[50,"moonblast"],[70,"geomancy"]],
+      desc: "The Life Pokémon. Roams Veyra post-Champion across Routes 5, 8, 12, 15, and 17."
+    });
+  }
+  if (P.SPECIES && P.SPECIES.yveltal) {
+    Object.assign(P.SPECIES.yveltal, {
+      types: ["Dark", "Flying"], color: "#b91c1c",
+      stats: { hp: 126, atk: 131, def: 95, spa: 131, spd: 98, spe: 99 },
+      catchRate: 45, baseExp: 306, baseHappiness: 0, genderRate: -1, height: 58, weight: 2030,
+      evYield: { stat: "hp", val: 3 }, abilities: ["Dark Aura"], hiddenAbility: "Dark Aura",
+      learnset: [[1,"bite"],[35,"darkPulse"],[55,"airSlash"],[70,"oblivionWing"]],
+      desc: "The Destruction Pokémon. Awaits post-Champion challengers at Route 13's Moonlit Fen."
+    });
+  }
+  P.BASE_HAPPINESS.xerneas = 0;
+  P.BASE_HAPPINESS.yveltal = 0;
+
+  // In-Game NPC Trades — APPROVED FINAL (V26 Decision 3)
   P.NPC_TRADES = [
     { id: "trade_bw", town: "bellwether", npc: "Tessa", wants: "bidoof", gives: "ralts", nickname: "Chime", ot: "Tessa", heldItem: "oranBerry", originLang: "jp", level: 8 },
     { id: "trade_mm", town: "mossmere",   npc: "Bram",  wants: "hoppip", gives: "shroomish", nickname: "Spore", ot: "Bram", heldItem: "sitrusBerry", originLang: "fr", level: 14 },
@@ -8056,10 +8245,37 @@ window.POKE = window.POKE || {};
     { id: "trade_fe", town: "ferrum",     npc: "Oren",  wants: "aron",   gives: "beldum", nickname: "Rivets", ot: "Oren", heldItem: "metalCoat", originLang: "de", level: 28 }
   ];
 
-  // Editable Roaming Legendary Default (from bible roster — flagged for owner approval!)
-  P.ROAMER = { species: "necrozma", level: 70, unlockFlag: "champion", routes: ["route5","route8","route12","route15","route17"], hp: null, status: null, active: true };
+  // V26 Decision 4: Xerneas is the roaming legendary (replaces Necrozma proposal; Necrozma's bible chain untouched!)
+  // Yveltal is a one-time fixed postgame encounter at Route 13 — Moonlit Fen (Lv. 70). Neither is shiny-locked.
+  P.ROAMER = {
+    species: "xerneas", level: 70, unlockFlag: "champion",
+    routes: ["route5","route8","route12","route15","route17"],
+    hp: null, status: null, caught: false, shinyLocked: false, active: true
+  };
+  P.YVELTAL_ENCOUNTER = {
+    species: "yveltal", map: "route13", x: 18, y: 22, level: 70,
+    unlockFlag: "champion", flag: "yveltalCaught", shinyLocked: false
+  };
+  P.maybeRollRoamer = function (routeId, state) {
+    if (!state || !state.flags || !state.flags[P.ROAMER.unlockFlag]) return null;
+    if (!P.ROAMER.active || (state.roamer && state.roamer.caught)) return null;
+    if (!P.ROAMER.routes.includes(routeId)) return null;
+    if (Math.random() > 0.25) return null;
+    const saved = state.roamer || {};
+    const mon = P.makeMon(P.ROAMER.species, P.ROAMER.level, { wild: true, roaming: true, shiny: saved.shiny });
+    if (saved.hp !== undefined && saved.hp !== null && saved.hp > 0) mon.hp = Math.min(mon.stats.maxHp, saved.hp);
+    if (saved.status) mon.status = saved.status;
+    mon._isRoamer = true;
+    state.roamer = { species: P.ROAMER.species, hp: mon.hp, status: mon.status, shiny: mon.shiny, caught: false };
+    return mon;
+  };
+  P.recordRoamerState = function (state, mon, caught = false) {
+    if (!state || !mon || !mon._isRoamer) return;
+    state.roamer = { species: P.ROAMER.species, hp: caught ? 0 : Math.max(1, mon.hp), status: mon.status || null, shiny: !!mon.shiny, caught: !!caught };
+    if (caught) P.ROAMER.caught = true;
+  };
 
-  // Editable Version Exclusives Table (INACTIVE until owner approves!)
+  // V26 Decision 6: Version Exclusives stay INACTIVE (table preserved for possible future activation!)
   P.VERSION_EXCLUSIVES = {
     active: false,
     pairs: [
@@ -8248,10 +8464,14 @@ window.POKE = window.POKE || {};
     playerYaw: Math.atan2(2.15 - (-1.35), -3.2 - 1.35), // HARD RULE: back ALWAYS to camera, facing foe!
     enemyYaw:  Math.atan2(-1.35 - 2.15, 1.35 - (-3.2)), // HARD RULE: front ALWAYS facing player!
     animState: { player: null, enemy: null },
-    isDouble: false, running: false, backdropReady: false, _pk: null, _ek: null,
+    overlayFaint: { player: 0, enemy: 0 },
+    isDouble: false, is2dOverlay: false, running: false, backdropReady: false, _pk: null, _ek: null, _container: null,
     start(container, biome, playerMon, enemyMon, opts = {}) {
       if (!container || typeof THREE === "undefined" || !P.buildPokemon3D) { this.backdropReady = false; return false; }
       this.backdropReady = false;
+      this.is2dOverlay = (P.PRESENTATION_MODE === "2d");
+      this.overlayFaint = { player: 0, enemy: 0 };
+      this._container = container;
       this.isDouble = !!opts.isDouble;
       const w = container.clientWidth || 880, h = container.clientHeight || 420;
       if (!this.renderer) {
@@ -8370,11 +8590,49 @@ window.POKE = window.POKE || {};
         this._stepSlot("enemy",  this.enemySlot,  this.enemyModel,  this.enemyBasePos,  this.enemyYaw,  this.playerBasePos, 0.016, sec);
         if (this.playerModel2) { P.animatePokemon3D(this.playerModel2, 0.016, sec); this.playerSlot2.rotation.y = this.playerYaw + Math.sin(sec * 1.3) * 0.035; }
         if (this.enemyModel2)  { P.animatePokemon3D(this.enemyModel2,  0.016, sec); this.enemySlot2.rotation.y  = this.enemyYaw  + Math.sin(sec * 1.2 + 1) * 0.04; }
+        if (this.is2dOverlay) {
+          this._projectOverlay2D(this.playerSlot, document.getElementById("bPlayerImg"), document.getElementById("bPlayerWaitBall"), "player", sec);
+          this._projectOverlay2D(this.enemySlot,  document.getElementById("bEnemyImg"),  document.getElementById("bEnemyWaitBall"),  "enemy",  sec);
+        }
         this.renderer.render(this.scene, this.camera);
         this.raf = requestAnimationFrame(tick);
       };
       this.raf = requestAnimationFrame(tick);
       return true;
+    },
+    // V25 FIX 4: Project real DOM animated GIF <img> right onto each 3D pad every frame!
+    // Keeps native browser GIF decoder running continuously (NEVER frozen in a WebGL texture!) + layers bob/lunge/hit/faint via position & rotation ONLY!
+    _projectOverlay2D(slot, imgEl, waitEl, side, sec) {
+      if (!slot || !this.camera || !this._container || !imgEl) return;
+      const w = this._container.clientWidth || 880;
+      const h = this._container.clientHeight || 420;
+      const v = new THREE.Vector3(slot.position.x, slot.position.y + 0.08, slot.position.z);
+      if (v.project) {
+        v.project(this.camera);
+      } else {
+        v.x = side === "player" ? -0.44 : 0.42;
+        v.y = side === "player" ? -0.52 : 0.14;
+      }
+      const px = Math.round((v.x * 0.5 + 0.5) * w);
+      const py = Math.round((-v.y * 0.5 + 0.5) * h);
+      const isPending = imgEl.classList && imgEl.classList.contains("pending");
+      const isEntranceHide = imgEl.classList && imgEl.classList.contains("entrance-hide");
+      if (waitEl) {
+        waitEl.style.left = px + "px";
+        waitEl.style.top = py + "px";
+        waitEl.style.display = (isPending && !isEntranceHide) ? "block" : "none";
+      }
+      if (this.overlayFaint[side] > 0) this.overlayFaint[side] = Math.min(1, this.overlayFaint[side] + 0.045);
+      const ft = this.overlayFaint[side];
+      const bob = Math.sin(sec * 2.4 + (side === "enemy" ? 1.3 : 0)) * (side === "enemy" ? 3.5 : 4.0);
+      const tilt = (slot.rotation.x || 0) * 14;
+      const drop = ft * 36;
+      imgEl.style.left = px + "px";
+      imgEl.style.top = py + "px";
+      imgEl.style.right = "auto";
+      imgEl.style.bottom = "auto";
+      imgEl.style.transform = `translate(-50%, -100%) translate3d(0px, ${(bob + drop).toFixed(1)}px, 0px) rotate(${tilt.toFixed(1)}deg)`;
+      if (!isPending && !isEntranceHide) imgEl.style.opacity = ft > 0 ? String(Math.max(0, 1 - ft)) : "1";
     },
     _stepSlot(side, slot, model, basePos, baseYaw, foePos, dt, sec) {
       if (!slot || !model) return;
@@ -8416,6 +8674,7 @@ window.POKE = window.POKE || {};
       this.animState[side] = { kind: "hit", t: 0, dur: 0.34 };
     },
     playFaint(side) {
+      if (this.is2dOverlay) this.overlayFaint[side] = 0.001;
       const m = side === "player" ? this.playerModel : this.enemyModel;
       if (!m || !m.userData) return;
       if (P.playPokemonClip) P.playPokemonClip(m, "faint");
@@ -8430,7 +8689,8 @@ window.POKE = window.POKE || {};
         megaSuffix: mon._mega && / X$/i.test(mon._mega.name) ? "X" : mon._mega && / Y$/i.test(mon._mega.name) ? "Y" : "",
         gmax: !!mon._dmax,
         sizeScale: mon.sizeScale || 1.0,
-        backView: isBack
+        backView: isBack,
+        inBattleOverlay: this.is2dOverlay
       });
       const mkKey = (m) => m ? `${m.species}_${m.shiny?"s":"r"}_${m._mega?m._mega.name:""}_${m._dmax?"g":""}` : "";
       const pk = mkKey(playerMon), ek = mkKey(enemyMon);
@@ -8468,8 +8728,11 @@ window.POKE = window.POKE || {};
     },
     stop() {
       this.running = false; this.backdropReady = false; this._pk = null; this._ek = null;
+      this.overlayFaint = { player: 0, enemy: 0 };
       this.playerModel2 = null; this.enemyModel2 = null;
       this.animState = { player: null, enemy: null };
+      ["bPlayerWaitBall", "bEnemyWaitBall"].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+      ["bPlayerImg", "bEnemyImg"].forEach((id) => { const el = document.getElementById(id); if (el && el.dataset) { delete el.dataset.v25Key; delete el.dataset.v25Loaded; } });
       if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
       if (P.releaseUnusedModels) {
         const keep = new Set((P.Game && P.Game.state && P.Game.state.party || []).map((m) => m.species));
@@ -8478,28 +8741,17 @@ window.POKE = window.POKE || {};
     }
   };
 
-  // V15 FIX 2: Normalize static fallback sprites onto one fixed square canvas anchored bottom-center!
+  // V15/V25: Fixed per-species sprite box anchored bottom-center — NEVER draws animated GIFs into a canvas!
   P.normalizeSpriteFrame = function (imgEl, pxSize) {
-    if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight || typeof document === "undefined") return;
-    try {
-      const c = document.createElement("canvas");
-      c.width = pxSize; c.height = pxSize;
-      const ctx = c.getContext("2d");
-      const scale = Math.min((pxSize - 8) / imgEl.naturalWidth, (pxSize - 10) / imgEl.naturalHeight);
-      const dw = Math.round(imgEl.naturalWidth * scale);
-      const dh = Math.round(imgEl.naturalHeight * scale);
-      const dx = Math.round((pxSize - dw) / 2);
-      const dy = pxSize - dh - 4; // Feet anchored bottom-center!
-      ctx.drawImage(imgEl, dx, dy, dw, dh);
-      imgEl.dataset.normalized = "1";
-      imgEl.style.width = pxSize + "px";
-      imgEl.style.height = pxSize + "px";
-      imgEl.style.objectFit = "contain";
-      imgEl.style.objectPosition = "bottom center";
-    } catch {}
+    if (!imgEl) return;
+    imgEl.style.width = pxSize + "px";
+    imgEl.style.height = pxSize + "px";
+    imgEl.style.objectFit = "contain";
+    imgEl.style.objectPosition = "bottom center";
+    imgEl.style.background = "transparent";
   };
 
-  // V13/V15: Player's Pokémon shown FROM BEHIND (animated Gen 5 back sprite -> static back sprite -> real 3D rear-view model, NEVER mirrored front!)
+  // V13/V25: Player's back sprite (same local-first + Showdown 650+ + max-4 queue & retries as enemy!)
   let _back3dRenderer = null, _back3dScene = null, _back3dCam = null, _back3dKey = null, _back3dRaf = null;
   P.setBackSpriteWithFallback = function (imgEl, back3dEl, speciesId, fallbackEl, pxSize = 132, shiny = false) {
     const sp = P.SPECIES[speciesId];
@@ -8507,13 +8759,20 @@ window.POKE = window.POKE || {};
     if (back3dEl) back3dEl.style.display = "none";
     if (fallbackEl) { fallbackEl.style.display = "none"; fallbackEl.style.background = sp.color; fallbackEl.textContent = sp.name; }
     imgEl.style.display = "block";
-    imgEl.alt = sp.name + " (back)";
+    imgEl.alt = (shiny ? "Shiny " : "") + sp.name + " (back)";
     imgEl.style.transform = "none"; // Never mirror!
     const urls = (P.AssetQueue && P.AssetQueue.getSpriteChain)
-      ? P.AssetQueue.getSpriteChain(sp.dex, { backView: true, shiny: !!shiny, allowRegularFallback: false })
+      ? P.AssetQueue.getSpriteChain(sp.dex, { speciesId, backView: true, shiny: !!shiny, allowRegularFallback: false })
       : (shiny
-          ? [sp.dex <= 649 ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC(sp.dex), P.SPRITE_BACK_STATIC(sp.dex)].filter(Boolean)
+          ? [sp.dex <= 649 ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC(sp.dex)].filter(Boolean)
           : [sp.dex <= 649 ? P.SPRITE_BACK_ANIM(sp.dex) : null, P.SPRITE_BACK_STATIC(sp.dex)].filter(Boolean));
+    const onExhausted = () => {
+      if (P.PRESENTATION_MODE === "2d") {
+        if (imgEl.classList) imgEl.classList.add("pending");
+        return;
+      }
+      mountRear3D();
+    };
     const mountRear3D = () => {
       imgEl.style.display = "none";
       if (!back3dEl || typeof THREE === "undefined" || !P.buildPokemon3D) {
@@ -8551,14 +8810,15 @@ window.POKE = window.POKE || {};
       _back3dRaf = requestAnimationFrame(tick);
     };
     if (P.AssetQueue && P.AssetQueue.loadImageWithFallback) {
-      P.AssetQueue.loadImageWithFallback(imgEl, urls, speciesId, mountRear3D);
+      const key = `${speciesId}_${shiny ? "s" : "r"}_b`;
+      P.AssetQueue.loadImageWithFallback(imgEl, urls, speciesId, onExhausted, { key });
       return;
     }
     let idx = 0;
     imgEl.onerror = () => {
       idx++;
       if (idx < urls.length) imgEl.src = urls[idx];
-      else mountRear3D();
+      else onExhausted();
     };
     imgEl.src = urls[0];
   };
@@ -8730,7 +8990,10 @@ window.POKE = window.POKE || {};
         playerPartner: this.isDouble ? this.state.party[this.playerIdx + 1] : null,
         enemyPartner: this.isDouble ? this.enemyTeam[this.enemyIdx + 1] : null
       });
-      els.screen.classList.toggle("has-3d", !!use3d);
+      const mode2d = P.PRESENTATION_MODE === "2d";
+      els.screen.classList.toggle("mode-2d", mode2d);
+      els.screen.classList.toggle("has-3d", !mode2d && !!use3d);
+      this.renderHUD();
       await sleep(360);
       if (swirl) swirl.classList.remove("active");
       els.flash.classList.add("active");
@@ -8742,18 +9005,11 @@ window.POKE = window.POKE || {};
         else els.tutBanner.style.display = "none";
       }
 
-      this.renderHUD();
       this.showMenu("none");
-      // Hide player briefly for Poké Ball throw entrance!
-      els.playerImg.style.opacity = "0";
+      if (els.playerImg.classList) els.playerImg.classList.add("entrance-hide");
       if (els.ballAnim) {
         els.ballAnim.className = "b-ball-anim throwing";
       }
-      // Lock sprite frame normalization ONCE per battle spawn (Fix 2!)
-      const eSzInit = this.spritePxSize(this.getEnemyMon().species);
-      const pSzInit = this.spritePxSize(this.getPlayerMon().species);
-      els.enemyImg.onload = () => P.normalizeSpriteFrame(els.enemyImg, eSzInit);
-      els.playerImg.onload = () => P.normalizeSpriteFrame(els.playerImg, pSzInit);
 
       if (this.isTrainer) {
         await this.say(`${trainer.title} ${trainer.name} wants to battle!`);
@@ -8770,7 +9026,7 @@ window.POKE = window.POKE || {};
         );
       }
       if (els.ballAnim) els.ballAnim.className = "b-ball-anim";
-      els.playerImg.style.opacity = "1";
+      if (els.playerImg.classList) els.playerImg.classList.remove("entrance-hide");
       this.spawnSparkles("player");
       if (P.Audio) P.Audio.playCry(this.getPlayerMon().species);
       await this.say(`Go, ${P.monDisplayName(this.getPlayerMon())}!${this.isDouble ? " (Doubles Format)" : ""}`);
@@ -9273,7 +9529,7 @@ window.POKE = window.POKE || {};
       if (P.Audio) P.Audio.sfx("throw");
       els.ballAnim.className = "b-ball-anim throwing";
       await sleep(650);
-      els.enemyImg.style.opacity = "0";
+      if (els.enemyImg.classList) els.enemyImg.classList.add("entrance-hide");
       els.enemyFb.style.opacity = "0";
 
       // V15 FIX 6 & 8: Genuine Gen 5+/6+ Catch Formula (4 shakes + Critical Capture + conditional specialty balls!)
@@ -9302,7 +9558,7 @@ window.POKE = window.POKE || {};
         if (P.Audio) P.Audio.sfx("catch");
         await this.say(`Gotcha! ${P.monDisplayName(enemy)} was caught!`, 1100);
         els.ballAnim.className = "b-ball-anim";
-        els.enemyImg.style.opacity = "1";
+        if (els.enemyImg.classList) els.enemyImg.classList.remove("entrance-hide");
         els.enemyFb.style.opacity = "1";
         this.markCaught(enemy.species);
         const ballId = item.id || this._lastBallId || "pokeball";
@@ -9323,7 +9579,7 @@ window.POKE = window.POKE || {};
         this.close("caught");
       } else {
         els.ballAnim.className = "b-ball-anim";
-        els.enemyImg.style.opacity = "1";
+        if (els.enemyImg.classList) els.enemyImg.classList.remove("entrance-hide");
         els.enemyFb.style.opacity = "1";
         const msgs = [
           "Oh no! The Pokémon broke free!",
@@ -9387,7 +9643,12 @@ window.POKE = window.POKE || {};
         }
       }
 
-      // End-of-turn poison damage
+      // End-of-turn poison damage + roaming Xerneas flee after Turn 1 if untrapped!
+      if (this.active && !this.isTrainer && em._isRoamer && em.hp > 0 && !this._trapped && pm.ability !== "Shadow Tag" && pm.ability !== "Arena Trap") {
+        await this.say(`The wild ${P.monDisplayName(em)} fled!`, 900);
+        this.close("run");
+        return;
+      }
       if (this.active) await this.applyEndOfTurnStatus();
       if (this.active) await this.checkPostTurn();
     },
@@ -9429,6 +9690,12 @@ window.POKE = window.POKE || {};
     async enemyTurn() {
       const pm = this.getPlayerMon();
       const em = this.getEnemyMon();
+      // V26 Decision 4: Roaming Xerneas flees unless trapped by Mean Look / Shadow Tag / Arena Trap!
+      if (!this.isTrainer && em && em._isRoamer && em.hp > 0 && !this._trapped && pm.ability !== "Shadow Tag" && pm.ability !== "Arena Trap") {
+        await this.say(`The wild ${P.monDisplayName(em)} fled!`, 900);
+        this.close("run");
+        return;
+      }
       // AI signature single transformation (strictly obeys Override 2!)
       if (!this.enemyTransformUsed && em && em.hp > 0) {
         if (em.megaStone && P.getMegasForSpecies) {
@@ -10143,7 +10410,7 @@ window.POKE = window.POKE || {};
       this._playerSizedFor = null;
       this.active = false;
       this.busy = false;
-      this.els().screen.classList.remove("open", "has-3d");
+      this.els().screen.classList.remove("open", "has-3d", "mode-2d");
       if (this.onFinish) this.onFinish(result);
     }
   };
@@ -10524,15 +10791,25 @@ window.POKE = window.POKE || {};
       const failed = [];
       const tasks = [];
 
-      // 1. Epic Solgaleo vs Lunala title clash artwork
-      tasks.push(["Loading Eclipse & Aurora key art...", () => new Promise((res) => {
+      // 1. V26 Decision 5: Xerneas & Yveltal painting (title-art.jpg) with title-clash.jpg fallback!
+      tasks.push(["Loading title & loading key art...", () => new Promise((res) => {
         if (typeof Image === "undefined") return res();
         const img = new Image();
         const done = () => res();
-        const t = setTimeout(() => { failed.push("title-clash.jpg (CSS fallback)"); done(); }, 3000);
+        let triedFb = false;
+        const t = setTimeout(() => { failed.push("title-art.jpg (fallback active)"); done(); }, 3000);
         img.onload = () => { clearTimeout(t); done(); };
-        img.onerror = () => { clearTimeout(t); failed.push("title-clash.jpg (CSS fallback)"); done(); };
-        img.src = "title-clash.jpg";
+        img.onerror = () => {
+          if (!triedFb) {
+            triedFb = true;
+            img.src = "title-clash.jpg";
+          } else {
+            clearTimeout(t);
+            failed.push("title-art.jpg / title-clash.jpg (CSS fallback)");
+            done();
+          }
+        };
+        img.src = "title-art.jpg";
       })]);
 
       // 2. Starting world textures (Brindle Village + Route 1)
@@ -10966,10 +11243,16 @@ window.POKE = window.POKE || {};
       const openingPatch = routeId === "route1" && P.World.player.y < 10;
       const tod = P.getTimePeriod ? P.getTimePeriod() : "day";
       const areaW = P.AREA_WEATHER ? (P.AREA_WEATHER[routeId] || "none") : "none";
-      const pick = P.rollRouteEncounter
-        ? P.rollRouteEncounter(routeId, { openingPatch, time: tod, weather: areaW })
-        : { species: "pidgey", level: 3 };
-      const wild = P.makeMon(pick.species, pick.level, { wild: true });
+      const roamer = P.maybeRollRoamer ? P.maybeRollRoamer(routeId, this.state) : null;
+      let wild;
+      if (roamer) {
+        wild = roamer;
+      } else {
+        const pick = P.rollRouteEncounter
+          ? P.rollRouteEncounter(routeId, { openingPatch, time: tod, weather: areaW })
+          : { species: "pidgey", level: 3 };
+        wild = P.makeMon(pick.species, pick.level, { wild: true });
+      }
       const curMap = P.World.getMap();
       P.Battle.start({
         gameState: this.state,
@@ -10980,6 +11263,7 @@ window.POKE = window.POKE || {};
         isCave: !!(curMap && curMap.biome === "cave"),
         isNight: tod === "night",
         onFinish: (res) => {
+          if (wild._isRoamer && P.recordRoamerState) P.recordRoamerState(this.state, wild, res === "caught");
           if (res === "lose") this.handleBlackout();
           this.updateHUD();
         }
@@ -11050,6 +11334,30 @@ window.POKE = window.POKE || {};
           } else {
             this.showDialogue("Irrigation Valve", [`Valve #${o.idx} restored! (${cnt}/3 complete)`]);
           }
+          return;
+        }
+        if (o.type === "yveltal_roost") {
+          if (this.state.flags.yveltalCaught) {
+            this.showDialogue("Moonlit Fen Roost", ["The misty waters lie quiet now."]);
+            return;
+          }
+          if (!this.state.flags.champion) {
+            this.showDialogue("Moonlit Fen Roost", ["An overwhelming shadow hangs above the fen. Become Champion first to face it!"]);
+            return;
+          }
+          this.showDialogue("Moonlit Fen Roost", ["Yveltal descends across the mist with crimson wings outstretched!"], () => {
+            const yv = P.makeMon("yveltal", P.YVELTAL_ENCOUNTER ? P.YVELTAL_ENCOUNTER.level : 70, { wild: true });
+            P.Battle.start({
+              gameState: this.state, enemyTeam: [yv], mapId: "route13", biome: "coast", isNight: true,
+              onFinish: (res) => {
+                if (res === "caught") {
+                  this.state.flags.yveltalCaught = true;
+                  this.saveCurrentSlot("Caught Yveltal!", true);
+                } else if (res === "lose") this.handleBlackout();
+                this.updateHUD();
+              }
+            });
+          });
           return;
         }
         if (o.type === "shrine_mega") {
