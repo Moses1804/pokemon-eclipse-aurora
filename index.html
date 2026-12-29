@@ -689,37 +689,48 @@ window.POKE = window.POKE || {};
 (function (P) {
   "use strict";
 
-  // Official PokéAPI sprite helpers (Front, Animated Back, Static Back & Official Item Icons!)
+  // Official PokéAPI sprite helpers — jsDelivr CDN (Part A Fix 1; ZERO raw.githubusercontent.com!)
+  // Local-first sprite chains live in P.AssetQueue.getSpriteChain (assets/ first -> jsDelivr fallback).
+  const CDN_SPR = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites";
   P.SPRITE_ANIM = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/${id}.gif`;
+    `${CDN_SPR}/pokemon/versions/generation-v/black-white/animated/${id}.gif`;
   P.SPRITE_BACK_ANIM = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/back/${id}.gif`;
+    `${CDN_SPR}/pokemon/versions/generation-v/black-white/animated/back/${id}.gif`;
   P.SPRITE_BACK_STATIC = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
+    `${CDN_SPR}/pokemon/back/${id}.png`;
   P.SPRITE_SHINY_BACK_ANIM = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/back/shiny/${id}.gif`;
+    `${CDN_SPR}/pokemon/versions/generation-v/black-white/animated/back/shiny/${id}.gif`;
   P.SPRITE_SHINY_BACK_STATIC = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/shiny/${id}.png`;
+    `${CDN_SPR}/pokemon/back/shiny/${id}.png`;
   P.SPRITE_ART = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+    `${CDN_SPR}/pokemon/other/official-artwork/${id}.png`;
   P.SPRITE_FRONT_STATIC = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+    `${CDN_SPR}/pokemon/${id}.png`;
+  P.SPRITE_ICON = (id) =>
+    P.LOCAL_ASSETS_ENABLED && P.LOCAL_SPRITE_PATHS ? P.LOCAL_SPRITE_PATHS.icon(id) : `${CDN_SPR}/pokemon/versions/generation-viii/icons/${id}.png`;
   P.ITEM_ICON = (itemId) => {
     const slugMap = {
       pokeball: "poke-ball", greatball: "great-ball", ultraball: "ultra-ball",
       netball: "net-ball", diveball: "dive-ball", duskball: "dusk-ball",
+      quickball: "quick-ball", repeatball: "repeat-ball", timerball: "timer-ball",
+      nestball: "nest-ball", levelball: "level-ball", lureball: "lure-ball",
+      heavyball: "heavy-ball", fastball: "fast-ball", moonball: "moon-ball",
+      loveball: "love-ball", dreamball: "dream-ball", beastball: "beast-ball",
+      friendball: "friend-ball", healball: "heal-ball", luxuryball: "luxury-ball",
+      premierball: "premier-ball", cherishball: "cherish-ball", masterball: "master-ball",
       potion: "potion", superPotion: "super-potion", hyperPotion: "hyper-potion",
       maxPotion: "max-potion", fullRestore: "full-restore", revive: "revive",
       maxRevive: "max-revive", antidote: "antidote", paralyzeHeal: "paralyze-heal",
       awakening: "awakening", burnHeal: "burn-heal", iceHeal: "ice-heal",
       fullHeal: "full-heal", oranBerry: "oran-berry", sitrusBerry: "sitrus-berry",
       pechaBerry: "pecha-berry", cheriBerry: "cheri-berry", leppaBerry: "leppa-berry",
-      rareCandy: "rare-candy", linkCable: "linking-cord", sootheBell: "soothe-bell",
-      miracleSeed: "miracle-seed", townMap: "town-map", dowsingMachine: "dowsing-machine",
-      oldRod: "old-rod", repel: "repel", maxRepel: "max-repel", escapeRope: "escape-rope"
+      lumBerry: "lum-berry", rareCandy: "rare-candy", linkCable: "linking-cord",
+      sootheBell: "soothe-bell", miracleSeed: "miracle-seed", townMap: "town-map",
+      dowsingMachine: "dowsing-machine", oldRod: "old-rod", goodRod: "good-rod",
+      superRod: "super-rod", repel: "repel", maxRepel: "max-repel", escapeRope: "escape-rope"
     };
     const slug = slugMap[itemId] || (String(itemId).startsWith("tm_") ? "tm-normal" : String(itemId).replace(/([A-Z])/g, "-$1").toLowerCase());
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png`;
+    return `${CDN_SPR}/items/${slug}.png`;
   };
 
   // Full 18-type effectiveness chart (attack -> defense -> multiplier)
@@ -1226,6 +1237,352 @@ window.POKE = window.POKE || {};
   // Empty placeholder replaced by veyra_data.js
   P.ENCOUNTERS = {};
   P.TRAINERS = {};
+})(window.POKE);
+/* Pokémon Eclipse & Pokémon Aurora — V23 Asset Queue, jsDelivr CDN, Local Asset Paths & Cache Storage
+ * PART A (Fix Prompt V21):
+ *   - Replaces raw.githubusercontent.com with jsDelivr CDN (HTTP 200 verified Dec 29, 2026).
+ *   - Single polite queue: MAX 4 requests in flight, per-session single-request cache,
+ *     and retry schedule [1000ms, 3000ms, 9000ms] on HTTP 429 / 5xx BEFORE fallback!
+ * PART C (Local Asset Storage):
+ *   - Sprites & cries resolve from local assets/ relative paths FIRST (instant, zero queue slot).
+ *   - Part A jsDelivr CDN URLs remain as logged fallbacks if any local file is absent.
+ *   - 3D .glb models stay on jsDelivr CDN and cache permanently on-device in Cache Storage "veyra-models-v1".
+ */
+window.POKE = window.POKE || {};
+
+(function (P) {
+  "use strict";
+
+  // Verified jsDelivr CDN roots (ZERO raw.githubusercontent.com!)
+  P.CDN_MODELS = "https://cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@main/models/opt";
+  P.CDN_SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites";
+  P.CDN_CRIES = "https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon";
+  P.DRACO_DECODER_PATH = "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/";
+
+  // Part C Local Bundle Configuration
+  P.LOCAL_ASSETS_ENABLED = true;
+  P.MODEL_CACHE_NAME = "veyra-models-v1";
+  P.MISSING_LOCAL_ASSETS = [];
+  const _missingLocalSet = new Set();
+
+  P.LOCAL_SPRITE_PATHS = {
+    front: (id) => `assets/sprites/${id}.png`,
+    back: (id) => `assets/sprites/back/${id}.png`,
+    shiny: (id) => `assets/sprites/shiny/${id}.png`,
+    shinyBack: (id) => `assets/sprites/shiny-back/${id}.png`,
+    anim: (id) => `assets/sprites/animated/${id}.gif`,
+    animBack: (id) => `assets/sprites/animated-back/${id}.gif`,
+    animShiny: (id) => `assets/sprites/animated-shiny/${id}.gif`,
+    animShinyBack: (id) => `assets/sprites/animated-shiny-back/${id}.gif`,
+    icon: (id) => `assets/sprites/icons/${id}.png`
+  };
+  P.LOCAL_CRY_PATH = (id) => `assets/cries/${id}.ogg`;
+
+  // CDN Sprite & Cry URL builders (used as fallback behind local assets/)
+  P.CDN_SPRITE_ANIM = (id) => `${P.CDN_SPRITES}/pokemon/versions/generation-v/black-white/animated/${id}.gif`;
+  P.CDN_SPRITE_BACK_ANIM = (id) => `${P.CDN_SPRITES}/pokemon/versions/generation-v/black-white/animated/back/${id}.gif`;
+  P.CDN_SPRITE_BACK_STATIC = (id) => `${P.CDN_SPRITES}/pokemon/back/${id}.png`;
+  P.CDN_SPRITE_SHINY_ANIM = (id) => `${P.CDN_SPRITES}/pokemon/versions/generation-v/black-white/animated/shiny/${id}.gif`;
+  P.CDN_SPRITE_SHINY_BACK_ANIM = (id) => `${P.CDN_SPRITES}/pokemon/versions/generation-v/black-white/animated/back/shiny/${id}.gif`;
+  P.CDN_SPRITE_SHINY_BACK_STATIC = (id) => `${P.CDN_SPRITES}/pokemon/back/shiny/${id}.png`;
+  P.CDN_SPRITE_SHINY_ART = (id) => `${P.CDN_SPRITES}/pokemon/other/official-artwork/shiny/${id}.png`;
+  P.CDN_SPRITE_SHINY_STATIC = (id) => `${P.CDN_SPRITES}/pokemon/shiny/${id}.png`;
+  P.CDN_SPRITE_ART = (id) => `${P.CDN_SPRITES}/pokemon/other/official-artwork/${id}.png`;
+  P.CDN_SPRITE_FRONT_STATIC = (id) => `${P.CDN_SPRITES}/pokemon/${id}.png`;
+  P.CDN_SPRITE_ICON = (id) => `${P.CDN_SPRITES}/pokemon/versions/generation-viii/icons/${id}.png`;
+  P.CDN_CRY_LATEST = (id) => `${P.CDN_CRIES}/latest/${id}.ogg`;
+  P.CDN_CRY_LEGACY = (id) => `${P.CDN_CRIES}/legacy/${id}.ogg`;
+
+  P.recordMissingLocal = function (species, file, fallbackUrl) {
+    const key = `${species}|${file}`;
+    if (_missingLocalSet.has(key)) return;
+    _missingLocalSet.add(key);
+    P.MISSING_LOCAL_ASSETS.push({ species: String(species || "?"), file, fallbackUrl, ts: Date.now() });
+    if (typeof console !== "undefined" && P.MISSING_LOCAL_ASSETS.length <= 25) {
+      console.warn(`[LOCAL ASSET MISSING] ${species} -> ${file}; falling back to CDN: ${fallbackUrl}`);
+    }
+  };
+
+  let _cacheApiWarned = false;
+  let _cachePruned = false;
+  let _cacheHandle = null;
+
+  async function getModelCache() {
+    if (typeof caches === "undefined" || !caches.open) {
+      if (!_cacheApiWarned) {
+        _cacheApiWarned = true;
+        if (typeof console !== "undefined") console.info("[MODEL CACHE] Cache Storage unavailable; using CDN + in-session cache.");
+      }
+      return null;
+    }
+    try {
+      if (!_cachePruned) {
+        _cachePruned = true;
+        const names = await caches.keys();
+        for (const n of names) {
+          if (n.startsWith("veyra-models-") && n !== P.MODEL_CACHE_NAME) {
+            await caches.delete(n);
+            if (typeof console !== "undefined") console.info(`[MODEL CACHE] Deleted stale cache: ${n}`);
+          }
+        }
+      }
+      if (!_cacheHandle) _cacheHandle = await caches.open(P.MODEL_CACHE_NAME);
+      return _cacheHandle;
+    } catch (e) {
+      if (!_cacheApiWarned) {
+        _cacheApiWarned = true;
+        if (typeof console !== "undefined") console.info("[MODEL CACHE] Cache Storage inaccessible; using CDN + in-session cache.", e && e.message);
+      }
+      return null;
+    }
+  }
+
+  function delay(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  P.AssetQueue = {
+    maxConcurrent: 4,
+    retryDelaysMs: [1000, 3000, 9000],
+    inFlight: 0,
+    _queue: [],
+    _sessionCache: new Map(), // url -> Promise<result>
+    _resolvedCache: new Map(), // url -> result
+    stats: {
+      requested: 0,
+      cacheHits: 0,
+      cacheStorageHits: 0,
+      localHits: 0,
+      networkRequests: 0,
+      retries: 0,
+      failed: 0
+    },
+
+    isLocalUrl(url) {
+      return typeof url === "string" && !/^https?:\/\//i.test(url) && !url.startsWith("//");
+    },
+
+    _drain() {
+      while (this.inFlight < this.maxConcurrent && this._queue.length > 0) {
+        const job = this._queue.shift();
+        this.inFlight++;
+        job().finally(() => {
+          this.inFlight--;
+          this._drain();
+        });
+      }
+    },
+
+    _enqueue(fn) {
+      return new Promise((resolve, reject) => {
+        this._queue.push(async () => {
+          try { resolve(await fn()); }
+          catch (err) { reject(err); }
+        });
+        this._drain();
+      });
+    },
+
+    async _fetchWithRetry(url, opts = {}) {
+      const responseType = opts.responseType || "arrayBuffer";
+      const retries = this.retryDelaysMs;
+      let lastStatus = 0;
+      let lastErr = null;
+      const isLocal = this.isLocalUrl(url);
+
+      // Local files bypass retry delays & do NOT consume queue retries on 404
+      if (isLocal) {
+        try {
+          const res = await fetch(url);
+          if (!res || res.status !== 200) return { ok: false, status: res ? res.status : 0, error: `HTTP ${res ? res.status : 0}`, isLocal: true };
+          const data = responseType === "blob" ? await res.blob() : responseType === "text" ? await res.text() : await res.arrayBuffer();
+          this.stats.localHits++;
+          return { ok: true, status: 200, data, fromLocal: true, retriesUsed: 0 };
+        } catch (e) {
+          return { ok: false, status: 0, error: e && e.message || "local fetch error", isLocal: true };
+        }
+      }
+
+      for (let attempt = 0; attempt <= retries.length; attempt++) {
+        this.stats.networkRequests++;
+        try {
+          const res = await fetch(url, { mode: "cors" });
+          lastStatus = res ? res.status : 0;
+          if (res && res.status === 200) {
+            if (opts.useModelCache && res.clone) {
+              const cache = await getModelCache();
+              if (cache && cache.put) {
+                try { await cache.put(url, res.clone()); } catch {}
+              }
+            }
+            const data = responseType === "blob" ? await res.blob() : responseType === "text" ? await res.text() : await res.arrayBuffer();
+            return { ok: true, status: 200, data, fromCache: false, fromCacheStorage: false, retriesUsed: attempt };
+          }
+          // Part A Fix 2: HTTP 429 or 5xx is NOT a failure yet — retry at 1s, 3s, 9s!
+          const retryable = lastStatus === 429 || (lastStatus >= 500 && lastStatus < 600);
+          if (retryable && attempt < retries.length) {
+            this.stats.retries++;
+            if (typeof console !== "undefined") console.warn(`[ASSET RETRY ${attempt + 1}/${retries.length}] HTTP ${lastStatus} @ ${url} — waiting ${retries[attempt]}ms`);
+            await delay(retries[attempt]);
+            continue;
+          }
+          lastErr = `HTTP ${lastStatus}`;
+          break;
+        } catch (netErr) {
+          lastStatus = 0;
+          lastErr = (netErr && netErr.message) ? netErr.message : "Network/CORS fetch failed";
+          if (attempt < retries.length) {
+            this.stats.retries++;
+            await delay(retries[attempt]);
+            continue;
+          }
+        }
+      }
+      this.stats.failed++;
+      return { ok: false, status: lastStatus, error: lastErr || `HTTP ${lastStatus}`, retriesUsed: retries.length };
+    },
+
+    // Single-request-per-session fetch with Cache Storage ("veyra-models-v1") & max 4 concurrent!
+    fetch(url, opts = {}) {
+      this.stats.requested++;
+      if (!url) return Promise.resolve({ ok: false, status: 0, error: "empty url" });
+      if (this._resolvedCache.has(url) && !opts.bypassSessionCache) {
+        const prev = this._resolvedCache.get(url);
+        if (prev.ok) { this.stats.cacheHits++; return Promise.resolve(Object.assign({}, prev, { fromCache: true })); }
+        if (!opts.allowRetryFailed) { this.stats.cacheHits++; return Promise.resolve(Object.assign({}, prev, { fromCache: true })); }
+      }
+      if (this._sessionCache.has(url) && !opts.bypassSessionCache) {
+        this.stats.cacheHits++;
+        return this._sessionCache.get(url);
+      }
+
+      const work = (async () => {
+        // Check permanent device-side Cache Storage first for 3D models (ZERO network request on repeat visits!)
+        if (opts.useModelCache && !this.isLocalUrl(url)) {
+          const cache = await getModelCache();
+          if (cache && cache.match) {
+            try {
+              const hit = await cache.match(url);
+              if (hit && hit.status === 200) {
+                const data = opts.responseType === "blob" ? await hit.blob() : await hit.arrayBuffer();
+                this.stats.cacheStorageHits++;
+                const out = { ok: true, status: 200, data, fromCache: false, fromCacheStorage: true, retriesUsed: 0 };
+                this._resolvedCache.set(url, out);
+                return out;
+              }
+            } catch {}
+          }
+        }
+        const res = this.isLocalUrl(url)
+          ? await this._fetchWithRetry(url, opts)
+          : await this._enqueue(() => this._fetchWithRetry(url, opts));
+        if (res.ok || !opts.allowRetryFailed) this._resolvedCache.set(url, res);
+        return res;
+      })().finally(() => {
+        this._sessionCache.delete(url);
+      });
+
+      this._sessionCache.set(url, work);
+      return work;
+    },
+
+    // Helper for <img> elements: local file first (no queue slot), then CDN fallback urls queued politely!
+    loadImageWithFallback(imgEl, urls, speciesLabel, onAllFailed) {
+      if (!imgEl || !Array.isArray(urls) || !urls.length) {
+        if (onAllFailed) onAllFailed();
+        return;
+      }
+      let idx = 0;
+      const tryNext = () => {
+        if (idx >= urls.length) {
+          if (onAllFailed) onAllFailed();
+          return;
+        }
+        const url = urls[idx++];
+        const isLocal = this.isLocalUrl(url);
+        if (isLocal) {
+          imgEl.onerror = () => {
+            if (idx < urls.length) P.recordMissingLocal(speciesLabel, url, urls[idx]);
+            tryNext();
+          };
+          imgEl.src = url;
+        } else {
+          // Route remote image through single polite queue & retry HTTP 429/5xx!
+          this.fetch(url, { responseType: "blob", allowRetryFailed: true }).then((res) => {
+            if (res && res.ok && res.data && typeof URL !== "undefined" && URL.createObjectURL) {
+              imgEl.onerror = () => tryNext();
+              imgEl.src = URL.createObjectURL(res.data);
+            } else {
+              tryNext();
+            }
+          });
+        }
+      };
+      tryNext();
+    },
+
+    // Build ordered sprite chain: local assets/ first -> Part A jsDelivr CDN fallback!
+    getSpriteChain(dex, opts = {}) {
+      const o = opts || {};
+      const list = [];
+      const add = (local, cdn) => {
+        if (P.LOCAL_ASSETS_ENABLED && local) list.push(local);
+        if (cdn) list.push(cdn);
+      };
+      if (o.backView) {
+        if (o.shiny) {
+          if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.animShinyBack(dex), P.CDN_SPRITE_SHINY_BACK_ANIM(dex));
+          add(P.LOCAL_SPRITE_PATHS.shinyBack(dex), P.CDN_SPRITE_SHINY_BACK_STATIC(dex));
+          add(P.LOCAL_SPRITE_PATHS.back(dex), P.CDN_SPRITE_BACK_STATIC(dex));
+        } else {
+          if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.animBack(dex), P.CDN_SPRITE_BACK_ANIM(dex));
+          add(P.LOCAL_SPRITE_PATHS.back(dex), P.CDN_SPRITE_BACK_STATIC(dex));
+        }
+      } else if (o.shiny) {
+        if (dex <= 649 && !o.preferArt) add(P.LOCAL_SPRITE_PATHS.animShiny(dex), P.CDN_SPRITE_SHINY_ANIM(dex));
+        add(null, P.CDN_SPRITE_SHINY_ART(dex));
+        add(P.LOCAL_SPRITE_PATHS.shiny(dex), P.CDN_SPRITE_SHINY_STATIC(dex));
+        if (o.allowRegularFallback) add(P.LOCAL_SPRITE_PATHS.front(dex), P.CDN_SPRITE_FRONT_STATIC(dex));
+      } else if (o.preferArt) {
+        add(null, P.CDN_SPRITE_ART(dex));
+        add(P.LOCAL_SPRITE_PATHS.front(dex), P.CDN_SPRITE_FRONT_STATIC(dex));
+      } else {
+        if (dex <= 649) add(P.LOCAL_SPRITE_PATHS.anim(dex), P.CDN_SPRITE_ANIM(dex));
+        add(null, P.CDN_SPRITE_ART(dex));
+        add(P.LOCAL_SPRITE_PATHS.front(dex), P.CDN_SPRITE_FRONT_STATIC(dex));
+      }
+      return list;
+    },
+
+    getCryChain(dex) {
+      const list = [];
+      if (P.LOCAL_ASSETS_ENABLED) list.push(P.LOCAL_CRY_PATH(dex));
+      list.push(P.CDN_CRY_LATEST(dex), P.CDN_CRY_LEGACY(dex));
+      return list;
+    },
+
+    // Used during preloader: verifies Cache Storage handle & prunes stale caches (instant, zero network!)
+    async initCacheAndCheckLocal() {
+      await getModelCache();
+      return { cacheName: P.MODEL_CACHE_NAME, cacheApiAvailable: typeof caches !== "undefined", localEnabled: P.LOCAL_ASSETS_ENABLED };
+    },
+
+    // Clear failed URLs for slow background retry (Part A Fix 3)
+    clearFailed(url) {
+      const cur = this._resolvedCache.get(url);
+      if (cur && !cur.ok) this._resolvedCache.delete(url);
+    }
+  };
+
+  // Expose helper to prune/inspect caches from console
+  P.getModelCacheStatus = async function () {
+    const cache = await getModelCache();
+    let count = 0;
+    if (cache && cache.keys) {
+      try { count = (await cache.keys()).length; } catch {}
+    }
+    return { cacheName: P.MODEL_CACHE_NAME, storedModels: count, queueStats: P.AssetQueue.stats, missingLocalCount: P.MISSING_LOCAL_ASSETS.length };
+  };
 })(window.POKE);
 /* Pokemon: Echoes of the Hollow Star — Full 1,025 National Dex Catalog (Gen I–IX)
  * - Exact #1 Bulbasaur through #1025 Pecharunt
@@ -3349,8 +3706,11 @@ window.POKE = window.POKE || {};
 (function (P) {
   "use strict";
 
-  const CRY_URL = (dex) =>
-    `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${dex}.ogg`;
+  // Part A + C: Local-first cry URL with jsDelivr CDN fallback (ZERO raw.githubusercontent.com!)
+  const CDN_CRY_URL = (dex) =>
+    `https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest/${dex}.ogg`;
+  const CDN_CRY_LEGACY = (dex) =>
+    `https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/legacy/${dex}.ogg`;
 
   const noteFreq = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -3541,7 +3901,7 @@ window.POKE = window.POKE || {};
       }
     },
 
-    // Real Pokemon cry from PokeAPI with instant synthesized chirp fallback!
+    // Real Pokemon cry: local assets/cries/{dex}.ogg FIRST -> jsDelivr CDN via AssetQueue (max 4, retries 429) -> synth chirp!
     playCry(speciesId, pitch = 1.0) {
       if (this.muted || this.sfxVol <= 0.01) return;
       const sp = P.SPECIES && P.SPECIES[speciesId];
@@ -3555,22 +3915,48 @@ window.POKE = window.POKE || {};
         this._tone(base, 0.14, "triangle", 0.085 * this.sfxVol, t, base * 1.28);
         this._tone(base * 1.12, 0.16, "sine", 0.065 * this.sfxVol, t + 0.12, base * 0.78);
       };
-      try {
-        const url = CRY_URL(dex);
-        let audio = this.cryCache[dex];
-        if (!audio) {
-          audio = new Audio(url);
-          audio.preload = "none";
-          audio.crossOrigin = "anonymous";
-          this.cryCache[dex] = audio;
+      const playBlobUrl = (blobOrUrl, onFail) => {
+        try {
+          let audio = this.cryCache[blobOrUrl];
+          if (!audio) {
+            audio = new Audio(blobOrUrl);
+            audio.preload = "none";
+            if (!String(blobOrUrl).startsWith("blob:")) audio.crossOrigin = "anonymous";
+            this.cryCache[blobOrUrl] = audio;
+          }
+          audio.volume = Math.min(1, 0.55 * this.sfxVol);
+          audio.playbackRate = pitch;
+          audio.currentTime = 0;
+          const p = audio.play();
+          if (p && p.catch) p.catch(onFail);
+        } catch { onFail(); }
+      };
+      const cdnFallback = () => {
+        const urls = [CDN_CRY_URL(dex), CDN_CRY_LEGACY(dex)];
+        if (P.AssetQueue && P.AssetQueue.fetch) {
+          P.AssetQueue.fetch(urls[0], { responseType: "blob", allowRetryFailed: true }).then((r) => {
+            if (r && r.ok && r.data && typeof URL !== "undefined" && URL.createObjectURL) {
+              playBlobUrl(URL.createObjectURL(r.data), chirp);
+            } else {
+              P.AssetQueue.fetch(urls[1], { responseType: "blob", allowRetryFailed: true }).then((r2) => {
+                if (r2 && r2.ok && r2.data && typeof URL !== "undefined" && URL.createObjectURL) {
+                  playBlobUrl(URL.createObjectURL(r2.data), chirp);
+                } else chirp();
+              });
+            }
+          });
+        } else {
+          playBlobUrl(urls[0], chirp);
         }
-        audio.volume = Math.min(1, 0.55 * this.sfxVol);
-        audio.playbackRate = pitch;
-        audio.currentTime = 0;
-        const p = audio.play();
-        if (p && p.catch) p.catch(chirp);
-      } catch {
-        chirp();
+      };
+      if (P.LOCAL_ASSETS_ENABLED && P.LOCAL_CRY_PATH) {
+        const localUrl = P.LOCAL_CRY_PATH(dex);
+        playBlobUrl(localUrl, () => {
+          if (P.recordMissingLocal) P.recordMissingLocal(speciesId, localUrl, CDN_CRY_URL(dex));
+          cdnFallback();
+        });
+      } else {
+        cdnFallback();
       }
     }
   };
@@ -3879,17 +4265,17 @@ window.POKE = window.POKE || {};
   };
 
   // =========================================================================
-  // SECTION 6B — V19 REAL POKEMON-3D-API GLB LOADER + LOGGED CHAIN + 2D REVERT
-  // Verified Live URL Pattern (HTTP 200 confirmed Dec 29, 2026):
-  //   https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/{dexId}.glb
+  // SECTION 6B — V23 REAL POKEMON-3D-API GLB LOADER (jsDelivr CDN + Queue + Cache Storage!)
+  // Verified Live CDN Pattern (HTTP 200 confirmed Dec 29, 2026):
+  //   https://cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@main/models/opt/regular/{dexId}.glb
   // Other real repo folders verified from GitHub API:
   //   alolan, fusion, fusionShiny, galar, gmax, hisuian, mega, megaShiny,
   //   multiShinyForm, multiform, origin, primal, regular, shadow, shiny, sx, sy, sza, unique, x, y, za
-  // Chain: (1) Real 3D .glb -> (2) Animated PokeAPI sprite (back for player) -> (3) Static PokeAPI sprite.
-  // Never an empty box: shows a Poké Ball entrance placeholder while resolving!
+  // Chain: (1) Real 3D .glb -> (2) Local/CDN Animated Sprite (back for player) -> (3) Static Sprite.
+  // Never an empty/white panel: stays on rotating 3D Poké Ball & retries in background!
   // =========================================================================
-  const MODEL_BASE = "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt";
-  const DRACO_DECODER_PATH = "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/";
+  const MODEL_BASE = P.CDN_MODELS || "https://cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@main/models/opt";
+  const DRACO_DECODER_PATH = P.DRACO_DECODER_PATH || "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/";
 
   // V19 PART 6: SINGLE PRESENTATION SWITCH ("3d" active | flip to "2d" ONLY on owner's "revert"!)
   P.PRESENTATION_MODE = "3d";
@@ -3952,7 +4338,8 @@ window.POKE = window.POKE || {};
       const f = FORM_FILE_MAP[speciesId];
       return [`${MODEL_BASE}/${o.shiny ? "shiny" : f.category}/${f.file}.glb`];
     }
-    if (o.shiny) return [`${MODEL_BASE}/shiny/${sp.dex}.glb`, `${MODEL_BASE}/regular/${sp.dex}.glb`];
+    // Part B Section 1: NEVER fall back to regular-colored model for a shiny! Use shiny sprite instead!
+    if (o.shiny) return [`${MODEL_BASE}/shiny/${sp.dex}.glb`];
     return [`${MODEL_BASE}/regular/${sp.dex}.glb`];
   };
 
@@ -3992,10 +4379,11 @@ window.POKE = window.POKE || {};
     }
   }
 
-  // V19 PART 2: Explicit fetch() for exact HTTP status logging + Draco decode error separation!
-  function loadGLBTemplate(urls, cacheKey, labelForMissing) {
-    if (_modelCache.has(cacheKey)) return Promise.resolve({ ok: true, template: _modelCache.get(cacheKey), url: urls[0], status: 200 });
-    if (_failedKeys.has(cacheKey)) return Promise.resolve({ ok: false, template: null, error: _failedKeys.get(cacheKey) });
+  // V23 PART A + C: All model loads route through P.AssetQueue (max 4 concurrent, 429/5xx retry 1s/3s/9s,
+  // per-session single-request cache, AND permanent device Cache Storage "veyra-models-v1"!).
+  function loadGLBTemplate(urls, cacheKey, labelForMissing, allowRetryFailed = false) {
+    if (_modelCache.has(cacheKey)) return Promise.resolve({ ok: true, template: _modelCache.get(cacheKey), url: urls[0], status: 200, fromCache: true });
+    if (_failedKeys.has(cacheKey) && !allowRetryFailed) return Promise.resolve({ ok: false, template: null, error: _failedKeys.get(cacheKey) });
     if (_modelInflight.has(cacheKey)) return _modelInflight.get(cacheKey);
 
     const loader = getGLTFLoader();
@@ -4009,28 +4397,23 @@ window.POKE = window.POKE || {};
     const p = (async () => {
       let lastErr = null;
       for (const url of urls) {
-        let res;
-        try {
-          res = await fetch(url, { mode: "cors" });
-        } catch (netErr) {
-          lastErr = { species: labelForMissing, url, status: 0, error: netErr && netErr.message ? netErr.message : "Network/CORS fetch failed", isDecoderError: false };
-          P.MODEL_LOAD_LOG.push(Object.assign({ ok: false, ts: Date.now() }, lastErr));
+        if (allowRetryFailed && P.AssetQueue && P.AssetQueue.clearFailed) P.AssetQueue.clearFailed(url);
+        let qRes;
+        if (P.AssetQueue && P.AssetQueue.fetch) {
+          qRes = await P.AssetQueue.fetch(url, { useModelCache: true, responseType: "arrayBuffer", allowRetryFailed });
+        } else {
+          try {
+            const raw = await fetch(url, { mode: "cors" });
+            qRes = raw && raw.status === 200 ? { ok: true, status: 200, data: await raw.arrayBuffer() } : { ok: false, status: raw ? raw.status : 0, error: `HTTP ${raw ? raw.status : 0}` };
+          } catch (e) { qRes = { ok: false, status: 0, error: e && e.message || "fetch failed" }; }
+        }
+        if (!qRes || !qRes.ok) {
+          const st = qRes ? qRes.status : 0;
+          lastErr = { species: labelForMissing, url, status: st, error: (qRes && qRes.error) || `HTTP ${st}`, isDecoderError: false };
+          P.MODEL_LOAD_LOG.push(Object.assign({ ok: false, ts: Date.now(), retriesUsed: qRes && qRes.retriesUsed || 0 }, lastErr));
           continue;
         }
-        if (!res || res.status !== 200) {
-          const st = res ? res.status : 0;
-          lastErr = { species: labelForMissing, url, status: st, error: `HTTP ${st}`, isDecoderError: false };
-          P.MODEL_LOAD_LOG.push(Object.assign({ ok: false, ts: Date.now() }, lastErr));
-          continue;
-        }
-        let buf;
-        try {
-          buf = await res.arrayBuffer();
-        } catch (readErr) {
-          lastErr = { species: labelForMissing, url, status: 200, error: readErr.message || "arrayBuffer read failed", isDecoderError: false };
-          continue;
-        }
-        // Decode GLB (separating Draco decoder failures from missing models!)
+        const buf = qRes.data;
         const parsed = await new Promise((resolve) => {
           try {
             loader.parse(
@@ -4049,15 +4432,16 @@ window.POKE = window.POKE || {};
           }
         });
         if (parsed.ok) {
-          const entry = { scene: parsed.gltf.scene, animations: parsed.gltf.animations || [], url, status: 200 };
+          const entry = { scene: parsed.gltf.scene, animations: parsed.gltf.animations || [], url, status: 200, fromCacheStorage: !!qRes.fromCacheStorage };
           _modelCache.set(cacheKey, entry);
+          _failedKeys.delete(cacheKey);
           P.MISSING_3D_MODELS.delete(cacheKey);
-          P.MODEL_LOAD_LOG.push({ species: labelForMissing, url, status: 200, ok: true, error: null, isDecoderError: false, ts: Date.now() });
-          if (typeof console !== "undefined") console.info(`[MODEL OK] ${labelForMissing} @ ${url} (HTTP 200)`);
-          return { ok: true, template: entry, url, status: 200 };
+          P.MODEL_LOAD_LOG.push({ species: labelForMissing, url, status: 200, ok: true, fromCacheStorage: !!qRes.fromCacheStorage, error: null, isDecoderError: false, ts: Date.now() });
+          if (typeof console !== "undefined") console.info(`[MODEL OK] ${labelForMissing} @ ${url} (${qRes.fromCacheStorage ? "CacheStorage veyra-models-v1" : "HTTP 200"})`);
+          return { ok: true, template: entry, url, status: 200, fromCacheStorage: !!qRes.fromCacheStorage };
         }
         lastErr = { species: labelForMissing, url, status: 200, error: parsed.error, isDecoderError: parsed.isDecoderError };
-        if (parsed.isDecoderError) break; // Do NOT treat decoder errors as missing-model 404s!
+        if (parsed.isDecoderError) break;
       }
       _failedKeys.set(cacheKey, lastErr);
       if (lastErr) recordMissing(cacheKey, lastErr.species, lastErr.url, lastErr.status, lastErr.error, lastErr.isDecoderError);
@@ -4166,46 +4550,60 @@ window.POKE = window.POKE || {};
     return grp;
   }
 
-  // Fallback sprite billboard (Step 2 animated -> Step 3 static; backView for player!)
-  function makeSpriteBillboard(speciesId, targetH, fading, shiny, backView = false) {
+  // Fallback sprite billboard: local assets/ FIRST -> jsDelivr CDN via AssetQueue!
+  // Reports onAllFailed() so Part A Fix 3 keeps the 3D Poké Ball & retries in background (NO white panel EVER!)
+  function makeSpriteBillboard(speciesId, targetH, fading, shiny, backView = false, onAllFailed = null) {
     const sp = P.SPECIES && P.SPECIES[speciesId];
-    if (!sp || typeof THREE === "undefined") return null;
-    const urls = backView
-      ? (shiny
-          ? [sp.dex <= 649 && P.SPRITE_SHINY_BACK_ANIM ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC && P.SPRITE_SHINY_BACK_STATIC(sp.dex), P.SPRITE_BACK_STATIC && P.SPRITE_BACK_STATIC(sp.dex)]
-          : [sp.dex <= 649 && P.SPRITE_BACK_ANIM ? P.SPRITE_BACK_ANIM(sp.dex) : null, P.SPRITE_BACK_STATIC && P.SPRITE_BACK_STATIC(sp.dex)]
-        ).filter(Boolean)
-      : (shiny
-          ? [sp.dex <= 649 && P.SPRITE_SHINY_ANIM ? P.SPRITE_SHINY_ANIM(sp.dex) : null, P.SPRITE_SHINY_STATIC && P.SPRITE_SHINY_STATIC(sp.dex), P.SPRITE_ART && P.SPRITE_ART(sp.dex)]
-          : [sp.dex <= 649 && P.SPRITE_ANIM ? P.SPRITE_ANIM(sp.dex) : null, P.SPRITE_ART && P.SPRITE_ART(sp.dex), P.SPRITE_FRONT_STATIC && P.SPRITE_FRONT_STATIC(sp.dex)]
-        ).filter(Boolean);
+    if (!sp || typeof THREE === "undefined") { if (onAllFailed) onAllFailed(); return null; }
+    const urls = (P.AssetQueue && P.AssetQueue.getSpriteChain)
+      ? P.AssetQueue.getSpriteChain(sp.dex, { backView: !!backView, shiny: !!shiny, allowRegularFallback: false })
+      : [shiny ? P.SPRITE_SHINY_STATIC(sp.dex) : (backView ? P.SPRITE_BACK_STATIC(sp.dex) : P.SPRITE_FRONT_STATIC(sp.dex))];
 
     const mat = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.08, color: fading ? 0x9ca3af : 0xffffff });
     const spr = new THREE.Sprite(mat);
     spr.scale.set(targetH * 1.05, targetH * 1.05, 1);
     spr.position.y = targetH * 0.52;
+    spr.visible = false; // Stay hidden until a real image loads so we never flash an empty white quad!
 
     const texLoader = new THREE.TextureLoader();
     texLoader.setCrossOrigin("anonymous");
     let idx = 0;
+    const applyTex = (tex) => {
+      tex.magFilter = sp.dex <= 649 ? THREE.NearestFilter : THREE.LinearFilter;
+      tex.encoding = THREE.sRGBEncoding;
+      mat.map = tex;
+      mat.needsUpdate = true;
+      spr.visible = true;
+      const img = tex.image;
+      if (img && img.width && img.height) {
+        const aspect = img.width / Math.max(1, img.height);
+        spr.scale.set(targetH * Math.max(0.75, Math.min(1.45, aspect)), targetH, 1);
+      }
+    };
     const tryTex = () => {
-      if (idx >= urls.length) return;
-      texLoader.load(
-        urls[idx++],
-        (tex) => {
-          tex.magFilter = sp.dex <= 649 ? THREE.NearestFilter : THREE.LinearFilter;
-          tex.encoding = THREE.sRGBEncoding;
-          mat.map = tex;
-          mat.needsUpdate = true;
-          const img = tex.image;
-          if (img && img.width && img.height) {
-            const aspect = img.width / Math.max(1, img.height);
-            spr.scale.set(targetH * Math.max(0.75, Math.min(1.45, aspect)), targetH, 1);
+      if (idx >= urls.length) {
+        if (onAllFailed) onAllFailed();
+        return;
+      }
+      const u = urls[idx++];
+      const isLocal = P.AssetQueue ? P.AssetQueue.isLocalUrl(u) : !/^https?:/i.test(u);
+      if (isLocal) {
+        texLoader.load(u, applyTex, undefined, () => {
+          if (idx < urls.length && P.recordMissingLocal) P.recordMissingLocal(speciesId, u, urls[idx]);
+          tryTex();
+        });
+      } else if (P.AssetQueue && P.AssetQueue.fetch) {
+        P.AssetQueue.fetch(u, { responseType: "blob", allowRetryFailed: true }).then((res) => {
+          if (res && res.ok && res.data && typeof URL !== "undefined" && URL.createObjectURL) {
+            const objUrl = URL.createObjectURL(res.data);
+            texLoader.load(objUrl, applyTex, undefined, () => tryTex());
+          } else {
+            tryTex();
           }
-        },
-        undefined,
-        () => tryTex()
-      );
+        });
+      } else {
+        texLoader.load(u, applyTex, undefined, () => tryTex());
+      }
     };
     tryTex();
     return spr;
@@ -4262,8 +4660,10 @@ window.POKE = window.POKE || {};
     const o = (typeof opts === "boolean") ? { shiny: opts } : (opts || {});
     const shiny = !!o.shiny;
     const backView = !!o.backView;
+    const indScale = (o.sizeScale && o.sizeScale >= 0.7 && o.sizeScale <= 1.3) ? o.sizeScale : 1.0;
     const root = new THREE.Group();
-    const targetH = P.getSpeciesWorldHeight(speciesId, scaleMult);
+    // Part B Section 10: apply individual sizeScale (0.80..1.20) BEFORE battle size-lock measures it!
+    const targetH = P.getSpeciesWorldHeight(speciesId, scaleMult * indScale);
     const bodyType = P.getBodyType(speciesId);
     const shadow = P.makeContactShadow(Math.max(0.28, targetH * 0.42));
     if (shadow) root.add(shadow);
@@ -4273,19 +4673,46 @@ window.POKE = window.POKE || {};
     const urls = P.getPokemonModelUrls(speciesId, o);
 
     root.userData = {
-      speciesId, formTag, shiny, targetH, bodyType, state: "idle",
+      speciesId, formTag, shiny, targetH, bodyType, sizeScale: indScale, state: "idle",
       phase: Math.random() * 6, mixer: null, clips: {}, glbModel: null, billboard: null, loaderBall: null,
-      lockedScale: 1.0, timer: 0, mode: "pending", animOpacity: 1.0
+      lockedScale: 1.0, timer: 0, mode: "pending", animOpacity: 1.0, retryTimer: null
+    };
+
+    const ensureBall = () => {
+      if (!root.userData.loaderBall) {
+        const b = makeLoadingPokeball(targetH);
+        if (b) { root.add(b); root.userData.loaderBall = b; }
+      }
+    };
+
+    const scheduleBackgroundRetry = () => {
+      // Part A Fix 3: White/blank panel is IMPOSSIBLE — stay on 3D Poké Ball & retry slowly!
+      ensureBall();
+      root.userData.mode = "retrying-ball";
+      if (root.userData.retryTimer || typeof setInterval !== "function") return;
+      root.userData.retryTimer = setInterval(() => {
+        if (!root.parent) { clearInterval(root.userData.retryTimer); root.userData.retryTimer = null; return; }
+        loadGLBTemplate(urls, cacheKey, formTag, true).then((res) => {
+          if (res && res.ok && res.template) {
+            clearInterval(root.userData.retryTimer); root.userData.retryTimer = null;
+            mountGLB(res.template);
+          }
+        });
+      }, 25000);
     };
 
     const mountBillboard = () => {
       if (root.userData.loaderBall) { root.remove(root.userData.loaderBall); root.userData.loaderBall = null; }
-      const bb = makeSpriteBillboard(speciesId, targetH, fading, shiny, backView);
+      const bb = makeSpriteBillboard(speciesId, targetH, fading, shiny, backView, () => {
+        if (root.userData.billboard) { root.remove(root.userData.billboard); root.userData.billboard = null; }
+        scheduleBackgroundRetry();
+      });
       if (bb) { root.add(bb); root.userData.billboard = bb; }
       root.userData.mode = "sprite";
     };
 
     const mountGLB = (template) => {
+      if (root.userData.retryTimer) { clearInterval(root.userData.retryTimer); root.userData.retryTimer = null; }
       if (root.userData.loaderBall) { root.remove(root.userData.loaderBall); root.userData.loaderBall = null; }
       if (root.userData.billboard)  { root.remove(root.userData.billboard);  root.userData.billboard = null; }
       const { model, mixer, clips, lockedScale } = cloneAndGroundGLB(template, targetH, fading);
@@ -4297,24 +4724,21 @@ window.POKE = window.POKE || {};
       root.userData.mode = "glb";
     };
 
-    // Part 6: Single 2D Revert Switch!
+    // Part 6: Single 2D Revert Switch (uses local-first sprites too!)
     if (P.PRESENTATION_MODE === "2d") {
       mountBillboard();
       return root;
     }
 
-    // Instant mount if preloaded (ZERO pop-in, ZERO sprite flash!)
     if (_modelCache.has(cacheKey)) {
       mountGLB(_modelCache.get(cacheKey));
       return root;
     }
 
-    // Part 3: While resolving, show a 3D Poké Ball entrance state — NEVER an empty slot or premature sprite!
-    const ball = makeLoadingPokeball(targetH);
-    if (ball) { root.add(ball); root.userData.loaderBall = ball; }
+    ensureBall();
     loadGLBTemplate(urls, cacheKey, formTag).then((res) => {
       if (res && res.ok && res.template) mountGLB(res.template);
-      else mountBillboard(); // Only falls back AFTER logged failure!
+      else mountBillboard();
     });
 
     return root;
@@ -4339,7 +4763,13 @@ window.POKE = window.POKE || {};
     const t = timeSec + (u.phase || 0);
     if (u.mixer) u.mixer.update(dt);
     const target = u.glbModel || u.billboard;
-    if (!target) return;
+    if (!target) {
+      if (u.loaderBall) {
+        u.loaderBall.rotation.y = t * 2.2;
+        u.loaderBall.position.y = Math.max(0.24, Math.min(0.45, u.targetH * 0.34)) + 0.08 + Math.sin(t * 3.5) * 0.05;
+      }
+      return;
+    }
 
     const bt = u.bodyType || "standard";
     const baseY = u.glbModel ? 0 : u.targetH * 0.52;
@@ -4983,7 +5413,11 @@ window.POKE = window.POKE || {};
       npcs: [
         { id: "bw_trade", name: "Orchard Keeper", x: 24, y: 12, role: "npc", outfit: "folk2", lines: ["Fletchling on Route 1 helps against Grass-types.", "Check Route 2 east of town — the 3 irrigation valves need restoring!"], extra: { wander: true } },
         { id: "bw_folk2", name: "Miller Ben", x: 32, y: 20, role: "npc", outfit: "folk5", lines: ["The canal behind the granary keeps our orchards lush!"], extra: { wander: true } },
-        { id: "bw_rival", name: "Rival", x: 28, y: 40, role: "rival", outfit: "avery", lines: ["Let's battle on the north bridge before you head to Mossmere!"], extra: { bridgeRival: true } }
+        { id: "bw_rival", name: "Rival", x: 28, y: 40, role: "rival", outfit: "avery", lines: ["Let's battle on the north bridge before you head to Mossmere!"], extra: { bridgeRival: true } },
+        { id: "bw_daycare", name: "Grandma Mabel", x: 14, y: 14, role: "npc", outfit: "folk3", lines: ["Welcome to the Bellwether Day Care! Leave two Pokémon with Grandpa Gus and me anytime."], extra: { isDayCare: true } },
+        { id: "bw_friendship", name: "Betsy", x: 22, y: 16, role: "npc", outfit: "folk4", lines: ["Let me check how happy your lead Pokémon is!"], extra: { isFriendshipChecker: true } },
+        { id: "bw_namerater", name: "Nolan", x: 16, y: 19, role: "npc", outfit: "folk1", lines: ["I am the Name Rater! Want to give your Pokémon a better nickname?"], extra: { isNameRater: true } },
+        { id: "bw_npc_trade", name: "Tessa", x: 30, y: 15, role: "npc", outfit: "folk2", lines: ["Want to trade your Bidoof for my Ralts (Chime)?"], extra: { tradeId: "trade_bw" } }
       ]
     });
     buildGymInterior(P.GYMS[0], "bellwether", 20, 34, "hearth");
@@ -5022,7 +5456,8 @@ window.POKE = window.POKE || {};
       bridges: [[21, 1, 6, 8]],
       npcs: [
         { id: "lp_voss", name: "Dr. Sera Voss", x: 26, y: 14, role: "voss", outfit: "voss", lines: ["That acoustic test near the Finizen pod was unauthorized.", "(Whispering) The signal is waking up..."] },
-        { id: "lp_sail", name: "Dockhand Lee", x: 18, y: 12, role: "npc", outfit: "folk5", lines: ["Ferries dock right along the southern harbor quay!"], extra: { wander: true } }
+        { id: "lp_sail", name: "Dockhand Lee", x: 18, y: 12, role: "npc", outfit: "folk5", lines: ["Ferries dock right along the southern harbor quay!"], extra: { wander: true } },
+        { id: "lp_deleter", name: "Delia", x: 30, y: 18, role: "npc", outfit: "folk3", lines: ["I am the Move Deleter! I can help a Pokémon forget any move."], extra: { isMoveDeleter: true } }
       ]
     });
     buildGymInterior(P.GYMS[2], "lumenport", 16, 26, "coast");
@@ -5030,6 +5465,7 @@ window.POKE = window.POKE || {};
     borderTrees(bi, TILE.WALL);
     addDoor(bi, 8, 0, "lumenport", 37, 5, "Exit to Lumenport", { interiorExit: true });
     addNpc(bi, "bi_host", "Institute Host", 9, 10, "npc", "clerk", ["Formats: Singles, Doubles, Rental, Type-Cup, and No-Gimmick! Unlocked fully in postgame."]);
+    addNpc(bi, "bi_judge", "IV Judge & Trainer", 13, 10, "npc", "folk1", ["Welcome to the Battle Institute Toolbox! Hyper Training, IV Judge & Mints available here."], { isBattleInstituteTools: true });
     maps.battle_institute = bi;
 
     // Ferrum City + Gym 4 (Petra) + Ironheart Mine + Open East Gate to Route 8
@@ -5859,8 +6295,12 @@ window.POKE = window.POKE || {};
       this.starterMeshes = {};
       const cols = biomeColors(m.biome);
       const isOut = !m.isInterior;
-      this.scene.background = new THREE.Color(cols.sky);
-      this.scene.fog = new THREE.Fog(cols.fog, isOut ? 22 : 28, isOut ? 48 : 56);
+      // Part B Section 8: real-clock Morning/Day/Night sky & fog palette (Diamond/Pearl split!)
+      const tod = isOut && P.getTimePeriod ? P.getTimePeriod() : "day";
+      const skyTint = tod === "night" ? 0x1e293b : tod === "morning" ? 0xfed7aa : cols.sky;
+      const fogTint = tod === "night" ? 0x334155 : tod === "morning" ? 0xffedd5 : cols.fog;
+      this.scene.background = new THREE.Color(skyTint);
+      this.scene.fog = new THREE.Fog(fogTint, isOut ? 22 : 28, isOut ? 48 : 56);
 
       // Extended ground skirt past map edges (so void/sky is NEVER visible!)
       const skirt = isOut ? 24 : 2;
@@ -6386,6 +6826,19 @@ window.POKE = window.POKE || {};
           }
           // Check grass tile encounter roll (strictly 1 roll per tile entered!)
           if (m.grid[this.player.y][this.player.x] === TILE.GRASS) enteredGrass = true;
+          // Part B Section 3 & 4: real step counter for friendship (+1 / 128 steps) & Egg hatching!
+          this._totalSteps = (this._totalSteps || 0) + 1;
+          if (P.Game && P.Game.state && P.Game.state.party) {
+            if (P.stepEggs) {
+              const hatched = P.stepEggs(P.Game.state.party, 1);
+              if (hatched && hatched.length && P.Game.toast) {
+                P.Game.toast(`Your Egg hatched into ${P.SPECIES[hatched[0].species].name}!`);
+              }
+            }
+            if (this._totalSteps % 128 === 0 && P.gainFriendship) {
+              P.Game.state.party.forEach((pm) => { if (!pm.isEgg) P.gainFriendship(pm, 1, "walk"); });
+            }
+          }
           // Check door trigger (only fresh crossing when not disarmed & cooldown expired!)
           if (this.doorCooldown <= 0 && (!this.disarmedDoor || this.disarmedDoor.mapId !== m.id || this.disarmedDoor.x !== this.player.x || this.disarmedDoor.y !== this.player.y)) {
             const d = m.doors.find((dr) => dr.x === this.player.x && dr.y === this.player.y);
@@ -6565,13 +7018,14 @@ window.POKE = window.POKE || {};
 (function (P) {
   "use strict";
 
-  // Shiny sprite URLs (official PokeAPI repo)
+  // Shiny sprite URLs — jsDelivr CDN (Part A Fix 1; ZERO raw.githubusercontent.com!)
+  const CDN_SHINY_BASE = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
   P.SPRITE_SHINY_ANIM = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/shiny/${id}.gif`;
+    `${CDN_SHINY_BASE}/versions/generation-v/black-white/animated/shiny/${id}.gif`;
   P.SPRITE_SHINY_ART = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${id}.png`;
+    `${CDN_SHINY_BASE}/other/official-artwork/shiny/${id}.png`;
   P.SPRITE_SHINY_STATIC = (id) =>
-    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${id}.png`;
+    `${CDN_SHINY_BASE}/shiny/${id}.png`;
 
   // All 25 real Natures: [upStat, downStat]
   P.NATURES = {
@@ -6636,11 +7090,17 @@ window.POKE = window.POKE || {};
           }
         }
       } else if (ab === "Drizzle") {
-        state.weather = "rain"; state.weatherTurns = 5;
+        state.weather = "rain"; state.weatherTurns = mon.heldItem === "dampRock" ? 8 : 5;
         logs.push(`${P.monDisplayName(mon)}'s Drizzle made it rain!`);
       } else if (ab === "Sand Stream") {
-        state.weather = "sand"; state.weatherTurns = 5;
+        state.weather = "sand"; state.weatherTurns = mon.heldItem === "smoothRock" ? 8 : 5;
         logs.push(`${P.monDisplayName(mon)}'s Sand Stream whipped up a sandstorm!`);
+      } else if (ab === "Drought") {
+        state.weather = "sun"; state.weatherTurns = mon.heldItem === "heatRock" ? 8 : 5;
+        logs.push(`${P.monDisplayName(mon)}'s Drought intensified the sun's rays!`);
+      } else if (ab === "Snow Warning") {
+        state.weather = "snow"; state.weatherTurns = mon.heldItem === "icyRock" ? 8 : 5;
+        logs.push(`${P.monDisplayName(mon)}'s Snow Warning whipped up snow!`);
       } else if (ab === "Psychic Surge") {
         state.terrain = "psychic"; state.terrainTurns = 5;
         logs.push(`${P.monDisplayName(mon)}'s Psychic Surge made the battlefield weird!`);
@@ -7009,36 +7469,728 @@ window.POKE = window.POKE || {};
     return mon;
   };
 
-  // Update sprite helper to support Shinies!
+  // Local-first + queued CDN sprite fallback (NEVER emits unqueued parallel bursts!)
   const _baseSetSprite = P.setSpriteWithFallback;
   P.setSpriteWithFallback = function (imgEl, speciesId, fallbackEl, fading = false, preferArt = false, shiny = false) {
     const sp = P.SPECIES[speciesId];
     if (!sp) return;
-    if (!shiny) {
-      if (_baseSetSprite) return _baseSetSprite(imgEl, speciesId, fallbackEl, fading, preferArt);
-      return;
-    }
     if (fallbackEl) {
       fallbackEl.style.display = "none";
       fallbackEl.style.background = sp.color;
-      fallbackEl.textContent = "SHINY " + sp.name;
+      fallbackEl.textContent = (shiny ? "SHINY " : "") + sp.name;
     }
     imgEl.style.display = "block";
     imgEl.style.filter = fading ? "grayscale(100%) brightness(0.92)" : "none";
-    imgEl.alt = "Shiny " + sp.name;
-    const urls = preferArt || sp.dex > 649
-      ? [P.SPRITE_SHINY_ART(sp.dex), P.SPRITE_SHINY_STATIC(sp.dex), P.SPRITE_ART(sp.dex)]
-      : [P.SPRITE_SHINY_ANIM(sp.dex), P.SPRITE_SHINY_ART(sp.dex), P.SPRITE_SHINY_STATIC(sp.dex), P.SPRITE_ART(sp.dex)];
+    imgEl.alt = (shiny ? "Shiny " : "") + sp.name;
+    if (P.AssetQueue && P.AssetQueue.getSpriteChain) {
+      const chain = P.AssetQueue.getSpriteChain(sp.dex, { shiny: !!shiny, preferArt: !!preferArt, backView: false, allowRegularFallback: false });
+      P.AssetQueue.loadImageWithFallback(imgEl, chain, speciesId, () => {
+        imgEl.style.display = "none";
+        if (fallbackEl) fallbackEl.style.display = "flex";
+      });
+      return;
+    }
+    if (!shiny && _baseSetSprite) return _baseSetSprite(imgEl, speciesId, fallbackEl, fading, preferArt);
+    const urls = [P.SPRITE_SHINY_ART(sp.dex), P.SPRITE_SHINY_STATIC(sp.dex)];
     let i = 0;
     imgEl.onerror = () => {
       i++;
       if (i < urls.length) imgEl.src = urls[i];
-      else {
-        imgEl.style.display = "none";
-        if (fallbackEl) fallbackEl.style.display = "flex";
-      }
+      else { imgEl.style.display = "none"; if (fallbackEl) fallbackEl.style.display = "flex"; }
     };
     imgEl.src = urls[0];
+  };
+})(window.POKE);
+/* Pokémon Eclipse & Pokémon Aurora — Addendum V20 Genuine Core-Series Mechanics
+ * Aligns cleanly with data.js, genuine_data.js, and mechanics.js (extends, never duplicates!).
+ * Standing rule: Real core-series math & PokeAPI specs win every time.
+ * Owner-flagged defaults live in editable tables clearly marked for approval.
+ */
+window.POKE = window.POKE || {};
+
+(function (P) {
+  "use strict";
+
+  // -------------------------------------------------------------------------
+  // SECTION 1 — SHINY POKÉMON (Real Modern 1/4096 Odds + Charm + Masuda + Lock)
+  // -------------------------------------------------------------------------
+  P.SHINY_ODDS_BASE = 4096;
+  P.SHINY_LOCKED_SPECIES = new Set(["solgaleo", "lunala", "necrozma"]);
+
+  // Live-verified Dec 29, 2026 against cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@main/models/opt/shiny/{dex}.glb
+  P.STARTER_SHINY_ROUTES = {
+    bulbasaur: "glb", charmander: "glb", squirtle: "glb",
+    chikorita: "sprite", cyndaquil: "sprite", totodile: "sprite",
+    treecko: "sprite", torchic: "sprite", mudkip: "sprite",
+    turtwig: "sprite", chimchar: "sprite", piplup: "sprite",
+    snivy: "sprite", tepig: "sprite", oshawott: "sprite",
+    chespin: "sprite", fennekin: "glb", froakie: "sprite",
+    rowlet: "sprite", litten: "sprite", popplio: "sprite",
+    grookey: "sprite", scorbunny: "sprite", sobble: "sprite",
+    sprigatito: "sprite", fuecoco: "glb", quaxly: "sprite"
+  };
+
+  P.isShinyLocked = function (speciesId, opts = {}) {
+    if (opts.roaming || opts.wild) return false;
+    const sp = P.SPECIES && P.SPECIES[speciesId];
+    return !!(P.SHINY_LOCKED_SPECIES.has(speciesId) || (sp && sp.storyOnly && P.isLegendarySpecies && P.isLegendarySpecies(speciesId)));
+  };
+
+  // Real modern roll counts: Base = 1/4096, Charm = +2 (3/4096), Masuda = +5 (6/4096), Both = 8/4096!
+  P.getShinyRolls = function (opts = {}) {
+    let rolls = 1;
+    const hasCharm = opts.shinyCharm !== undefined ? !!opts.shinyCharm : !!(P.Game && P.Game.state && P.Game.state.shinyCharm);
+    if (hasCharm) rolls += 2;
+    if (opts.masuda) rolls += 5;
+    return rolls;
+  };
+
+  P.rollShiny = function (opts = {}) {
+    if (opts.shiny === true) return true;
+    if (opts.shiny === false) return false;
+    if (opts.speciesId && P.isShinyLocked(opts.speciesId, opts)) return false;
+    const rolls = P.getShinyRolls(opts);
+    for (let i = 0; i < rolls; i++) {
+      if (Math.random() < 1 / P.SHINY_ODDS_BASE) return true;
+    }
+    return false;
+  };
+
+  P.shinyStarHtml = (mon) => (mon && mon.shiny) ? ' <span class="shiny-star" style="color:#dc2626;font-weight:900;" title="Shiny">★</span>' : "";
+
+  // -------------------------------------------------------------------------
+  // SECTION 2 — GENDER (Real PokeAPI gender_rate in eighths female; -1 = genderless)
+  // -------------------------------------------------------------------------
+  P.GENDER_RATES = {
+    // 12.5% F (rate=1): starters, Eevee, Lucario/Riolu, Combee (87.5% M!)
+    bulbasaur:1, ivysaur:1, venusaur:1, charmander:1, charmeleon:1, charizard:1, squirtle:1, wartortle:1, blastoise:1,
+    chikorita:1, bayleef:1, meganium:1, cyndaquil:1, quilava:1, typhlosion:1, totodile:1, croconaw:1, feraligatr:1,
+    treecko:1, grovyle:1, sceptile:1, torchic:1, combusken:1, blaziken:1, mudkip:1, marshtomp:1, swampert:1,
+    turtwig:1, grotle:1, torterra:1, chimchar:1, monferno:1, infernape:1, piplup:1, prinplup:1, empoleon:1,
+    snivy:1, servine:1, serperior:1, tepig:1, pignite:1, emboar:1, oshawott:1, dewott:1, samurott:1,
+    chespin:1, quilladin:1, chesnaught:1, fennekin:1, braixen:1, delphox:1, froakie:1, frogadier:1, greninja:1,
+    rowlet:1, dartrix:1, decidueye:1, litten:1, torracat:1, incineroar:1, popplio:1, brionne:1, primarina:1,
+    grookey:1, thwackey:1, rillaboom:1, scorbunny:1, raboot:1, cinderace:1, sobble:1, drizzile:1, inteleon:1,
+    sprigatito:1, floragato:1, meowscarada:1, fuecoco:1, crocalor:1, skeledirge:1, quaxly:1, quaxwell:1, quaquaval:1,
+    eevee:1, riolu:1, lucario:1, combee:1, salandit:1,
+    // 100% F (rate=8)
+    chansey:8, blissey:8, bounsweet:8, steenee:8, tsareena:8, petilil:8, lilligant:8, vespiquen:8, salazzle:8, froslass:8, wormadam:8, hatenna:8, tinkatink:8,
+    // 100% M (rate=0)
+    gallade:0, mothim:0,
+    // 75% F (rate=6)
+    vulpix:6, ninetales:6,
+    // 25% F (rate=2)
+    machop:2, machoke:2, machamp:2,
+    // Genderless (-1)
+    magnemite:-1, magneton:-1, magnezone:-1, beldum:-1, metang:-1, metagross:-1, rotom:-1, bronzor:-1, bronzong:-1,
+    klink:-1, klang:-1, klinklang:-1, ditto:-1, solgaleo:-1, lunala:-1, necrozma:-1, dhelmise:-1, carbink:-1, baltoy:-1, claydol:-1, sinistea:-1
+  };
+  // Verified gender-difference GLB map (empty = single shared model used silently, zero errors logged)
+  P.GENDER_MODEL_MAP = {};
+
+  P.getGenderRate = function (speciesId) {
+    const sp = P.SPECIES && P.SPECIES[speciesId];
+    if (sp && sp.genderRate !== undefined) return sp.genderRate;
+    if (P.GENDER_RATES[speciesId] !== undefined) return P.GENDER_RATES[speciesId];
+    if (P.isLegendarySpecies && P.isLegendarySpecies(speciesId)) return -1;
+    return 4; // 50/50 standard default until PokeAPI species hydration fills exact gender_rate
+  };
+
+  P.rollGender = function (speciesId) {
+    const rate = P.getGenderRate(speciesId);
+    if (rate < 0) return "—";
+    if (rate === 0) return "M";
+    if (rate >= 8) return "F";
+    return Math.random() < (rate / 8) ? "F" : "M";
+  };
+
+  // Patch gender- & time-gated evolution metadata directly on P.SPECIES!
+  const EVO_PATCHES = {
+    combee:  { level: 21, to: "vespiquen", gender: "F" },
+    salandit:{ level: 33, to: "salazzle",  gender: "F" },
+    burmy:   { level: 20, to: "wormadam",  gender: "F", alt: { level: 20, to: "mothim", gender: "M" } },
+    kirlia:  { level: 30, to: "gardevoir", alt: { item: "dawnStone", to: "gallade", gender: "M" } },
+    snorunt: { level: 42, to: "glalie",    alt: { item: "dawnStone", to: "froslass", gender: "F" } },
+    eevee:   { friendship: 220, time: "day", to: "espeon", alt: { friendship: 220, time: "night", to: "umbreon" } },
+    tyrunt:  { level: 39, time: "day",   to: "tyrantrum" },
+    amaura:  { level: 39, time: "night", to: "aurorus" }
+  };
+  Object.entries(EVO_PATCHES).forEach(([id, ev]) => {
+    if (P.SPECIES && P.SPECIES[id]) P.SPECIES[id].evo = ev;
+  });
+
+  // -------------------------------------------------------------------------
+  // SECTION 3 — FRIENDSHIP (0–255, real base happiness, hatched=120, Return/Frustration)
+  // -------------------------------------------------------------------------
+  P.BASE_HAPPINESS = {
+    bulbasaur:50, charmander:50, squirtle:50, chikorita:50, cyndaquil:50, totodile:50,
+    treecko:50, torchic:50, mudkip:50, turtwig:50, chimchar:50, piplup:50,
+    snivy:50, tepig:50, oshawott:50, chespin:50, fennekin:50, froakie:50,
+    rowlet:50, litten:50, popplio:50, grookey:50, scorbunny:50, sobble:50,
+    sprigatito:50, fuecoco:50, quaxly:50, eevee:50, pikachu:50, chansey:140,
+    solgaleo:0, lunala:0, necrozma:0
+  };
+  P.getBaseHappiness = (speciesId) => (P.BASE_HAPPINESS[speciesId] !== undefined ? P.BASE_HAPPINESS[speciesId] : 50);
+
+  P.gainFriendship = function (mon, baseDelta, reason = "action") {
+    if (!mon) return 0;
+    let delta = Number(baseDelta) || 0;
+    if (delta > 0) {
+      // Luxury Ball adds +1 extra on every positive gain; Soothe Bell multiplies by 1.5 floor!
+      if (mon.ball === "luxuryball") delta += 1;
+      if (mon.heldItem === "sootheBell") delta = Math.floor(delta * 1.5);
+    }
+    const prev = mon.friendship !== undefined ? mon.friendship : P.getBaseHappiness(mon.species);
+    mon.friendship = Math.max(0, Math.min(255, prev + delta));
+    return mon.friendship - prev;
+  };
+
+  P.friendshipBand = function (val) {
+    const f = Number(val) || 0;
+    if (f >= 250) return "It obviously adores you! You're inseparable partners!";
+    if (f >= 200) return "It trusts you deeply and seems very happy beside you.";
+    if (f >= 150) return "It's warming up to you nicely! Keep adventuring together.";
+    if (f >= 100) return "It's starting to get used to you.";
+    if (f >= 50)  return "It seems a little cautious around you still.";
+    return "It doesn't seem to trust you yet. Treat it gently!";
+  };
+
+  P.calcFriendshipMovePower = function (moveId, mon) {
+    const f = Math.max(0, Math.min(255, mon && mon.friendship !== undefined ? mon.friendship : 70));
+    if (moveId === "return") return Math.max(1, Math.min(102, Math.floor(f / 2.5)));
+    if (moveId === "frustration") return Math.max(1, Math.min(102, Math.floor((255 - f) / 2.5)));
+    return null;
+  };
+
+  // Add Return/Frustration moves if missing so they work everywhere
+  if (P.MOVES) {
+    if (!P.MOVES.return) P.MOVES.return = { name: "Return", type: "Normal", cat: "Physical", power: 102, acc: 100, pp: 20 };
+    if (!P.MOVES.frustration) P.MOVES.frustration = { name: "Frustration", type: "Normal", cat: "Physical", power: 102, acc: 100, pp: 20 };
+    if (!P.MOVES.payDay) P.MOVES.payDay = { name: "Pay Day", type: "Normal", cat: "Physical", power: 40, acc: 100, pp: 20 };
+    if (!P.MOVES.meanLook) P.MOVES.meanLook = { name: "Mean Look", type: "Normal", cat: "Status", power: 0, acc: 100, pp: 5, trap: true };
+    if (!P.MOVES.sweetScent) P.MOVES.sweetScent = { name: "Sweet Scent", type: "Normal", cat: "Status", power: 0, acc: 100, pp: 20 };
+    if (!P.MOVES.teleport) P.MOVES.teleport = { name: "Teleport", type: "Psychic", cat: "Status", power: 0, acc: 100, pp: 20, flee: true };
+  }
+
+  // Wrap P.checkEvolution with Everstone, gender, time-of-day, and alt branch rules!
+  const _origCheckEvo = P.checkEvolution;
+  P.checkEvolution = function (mon, opts = {}) {
+    if (!mon) return null;
+    if (mon.heldItem === "everstone" && !opts.ignoreEverstone) return null;
+    const sp = P.SPECIES && P.SPECIES[mon.species];
+    if (!sp || !sp.evo) return _origCheckEvo ? _origCheckEvo(mon, opts) : null;
+    const tod = opts.timeOfDay || P.getTimePeriod();
+    const badges = opts.badges !== undefined ? opts.badges : 0;
+    const matchesBranch = (ev) => {
+      if (!ev || !ev.to || !P.SPECIES[ev.to]) return null;
+      if (ev.gender && mon.gender !== ev.gender) return null;
+      if (opts.item) {
+        if (ev.item !== opts.item) return null;
+        if (ev.item === "linkCable" && badges < (P.LINK_CABLE_BADGE || 4)) {
+          return { blocked: true, reason: "Link Cable evolves this Pokémon once you earn Badge 4 (Forge Badge)." };
+        }
+        return { to: ev.to, trigger: ev.item };
+      }
+      if (ev.item) return null;
+      if (ev.time) {
+        const dayOk = (ev.time === "day" && (tod === "day" || tod === "morning")) || (ev.time === "night" && tod === "night");
+        if (!dayOk) return null;
+      }
+      if (ev.friendship && (mon.friendship || 0) >= ev.friendship) return { to: ev.to, trigger: "friendship" };
+      if (ev.level && mon.level >= ev.level) return { to: ev.to, trigger: "level" };
+      return null;
+    };
+    const rAlt = sp.evo.alt ? matchesBranch(sp.evo.alt) : null;
+    if (rAlt) return rAlt;
+    const rMain = matchesBranch(sp.evo);
+    if (rMain) return rMain;
+    return null;
+  };
+
+  // -------------------------------------------------------------------------
+  // SECTION 4 — BREEDING & EGGS (Bellwether Town Day Care — owner default!)
+  // -------------------------------------------------------------------------
+  P.DAY_CARE_TOWN = "bellwether"; // Default: second town (flagged for owner approval!)
+  P.EGG_GROUPS = {
+    ditto: ["ditto"],
+    solgaleo: ["undiscovered"], lunala: ["undiscovered"], necrozma: ["undiscovered"],
+    bulbasaur: ["monster","grass"], charmander: ["monster","dragon"], squirtle: ["monster","water1"],
+    chikorita: ["monster","grass"], cyndaquil: ["field"], totodile: ["monster","water1"],
+    treecko: ["monster","dragon"], torchic: ["field"], mudkip: ["monster","water1"],
+    turtwig: ["monster","grass"], chimchar: ["field","humanlike"], piplup: ["water1","field"],
+    snivy: ["field","grass"], tepig: ["field"], oshawott: ["field"],
+    chespin: ["field"], fennekin: ["field"], froakie: ["water1"],
+    rowlet: ["flying"], litten: ["field"], popplio: ["water1","field"],
+    grookey: ["field","grass"], scorbunny: ["field","humanlike"], sobble: ["water1","field"],
+    sprigatito: ["field","grass"], fuecoco: ["field"], quaxly: ["flying","water1"],
+    pidgey: ["flying"], starly: ["flying"], fletchling: ["flying"], bidoof: ["water1","field"],
+    sentret: ["field"], hoppip: ["fairy","grass"], eevee: ["field"], pikachu: ["field","fairy"],
+    wooloo: ["field"], ralts: ["humanlike","amorphous"], vulpix: ["field"], munchlax: ["undiscovered"],
+    chansey: ["fairy"], gible: ["monster","dragon"], dreepy: ["amorphous","dragon"], beldum: ["mineral"]
+  };
+  P.HATCH_COUNTERS = {
+    pidgey:15, starly:15, bidoof:15, sentret:15, wooloo:15, eevee:35, pikachu:10,
+    bulbasaur:20, charmander:20, squirtle:20, cyndaquil:20, rowlet:15, chespin:20, fennekin:20, froakie:20,
+    gible:40, dreepy:40, beldum:40, chansey:40
+  };
+  P.LOWEST_STAGE = {
+    ivysaur:"bulbasaur", venusaur:"bulbasaur", charmeleon:"charmander", charizard:"charmander",
+    wartortle:"squirtle", blastoise:"squirtle", quilava:"cyndaquil", typhlosion:"cyndaquil",
+    pidgeotto:"pidgey", pidgeot:"pidgey", staravia:"starly", bibarel:"bidoof",
+    furret:"sentret", skiploom:"hoppip", jumpluff:"hoppip", fletchinder:"fletchling",
+    espeon:"eevee", umbreon:"eevee", vespiquen:"combee", salazzle:"salandit",
+    kirlia:"ralts", gardevoir:"ralts", gallade:"ralts", flaaffy:"mareep", ampharos:"mareep"
+  };
+  P.getEggGroups = (id) => P.EGG_GROUPS[id] || ["field"];
+  P.getLowestStage = (id) => P.LOWEST_STAGE[id] || id;
+
+  P.calcEggChance = function (p1, p2) {
+    if (!p1 || !p2) return 0;
+    const g1 = P.getEggGroups(p1.species), g2 = P.getEggGroups(p2.species);
+    if (g1.includes("undiscovered") || g2.includes("undiscovered")) return 0;
+    const hasDitto = p1.species === "ditto" || p2.species === "ditto";
+    if (p1.species === "ditto" && p2.species === "ditto") return 0;
+    if (!hasDitto) {
+      const oppGender = (p1.gender === "M" && p2.gender === "F") || (p1.gender === "F" && p2.gender === "M");
+      if (!oppGender) return 0;
+      const shared = g1.some((g) => g2.includes(g));
+      if (!shared) return 0;
+    }
+    const sameSp = p1.species === p2.species;
+    const diffOT = (p1.ot || "Player") !== (p2.ot || "Player");
+    // Exact classic/modern egg-production chances per 256 steps!
+    if (sameSp && diffOT) return 70;
+    if (!sameSp && !diffOT) return 20;
+    return 50; // sameSp+sameOT OR diffSp+diffOT
+  };
+
+  P.produceEgg = function (p1, p2, saveLang = "en") {
+    const chance = P.calcEggChance(p1, p2);
+    if (chance <= 0) return null;
+    const mother = p1.species === "ditto" ? p2 : p2.species === "ditto" ? p1 : (p1.gender === "F" ? p1 : p2);
+    const father = mother === p1 ? p2 : p1;
+    const babySpecies = P.getLowestStage(mother.species);
+    const everstoneParent = [p1, p2].find((p) => p.heldItem === "everstone");
+    const destinyKnot = [p1, p2].some((p) => p.heldItem === "destinyKnot");
+    const masuda = (p1.originLang || saveLang) !== (p2.originLang || saveLang);
+    const ivKeys = ["hp","atk","def","spa","spd","spe"];
+    const inheritedIVs = P.rollIVs();
+    const numInherit = destinyKnot ? 5 : 3;
+    const chosenStats = ivKeys.slice().sort(() => Math.random() - 0.5).slice(0, numInherit);
+    chosenStats.forEach((k) => {
+      const src = Math.random() < 0.5 ? p1 : p2;
+      if (src.ivs && src.ivs[k] !== undefined) inheritedIVs[k] = src.ivs[k];
+    });
+    const nature = everstoneParent ? everstoneParent.nature : P.rollNature();
+    const regForm = everstoneParent ? (everstoneParent.regionalForm || null) : null;
+    const passHA = mother.isHA && Math.random() < 0.6;
+    const passReg = !mother.isHA && Math.random() < 0.8 ? mother.ability : null;
+    const rawBall = mother.ball || "pokeball";
+    const ball = (rawBall === "masterball" || rawBall === "cherishball") ? "pokeball" : rawBall;
+    const hatchCycles = P.HATCH_COUNTERS[babySpecies] || 20;
+    const eggMoves = [];
+    const babySp = P.SPECIES[babySpecies];
+    const allowedMoves = new Set(((babySp && babySp.learnset) || []).map(([, m]) => m));
+    [mother, father].forEach((par) => {
+      (par.moves || []).forEach((mv) => {
+        if (allowedMoves.has(mv.id) && !eggMoves.includes(mv.id) && eggMoves.length < 4) eggMoves.push(mv.id);
+      });
+    });
+    return {
+      isEgg: true,
+      species: babySpecies,
+      level: 1,
+      ivs: inheritedIVs,
+      nature,
+      regionalForm: regForm,
+      ability: passHA ? (babySp && babySp.hiddenAbility) || mother.ability : passReg,
+      isHA: passHA,
+      ball,
+      eggMoves,
+      masuda,
+      shiny: P.rollShiny({ speciesId: babySpecies, masuda }),
+      originLang: saveLang,
+      hatchCycles,
+      stepsLeft: hatchCycles * 256,
+      friendship: 120 // Modern Gen 8+/9 rule (vs classic 70; documented in report!)
+    };
+  };
+
+  P.eggStatusText = function (egg) {
+    if (!egg || !egg.isEgg) return "";
+    const left = egg.stepsLeft || 0;
+    if (left <= 1280) return "Sounds can be heard coming from inside! It will hatch soon!";
+    if (left <= 2560) return "It appears to move occasionally. It may be close to hatching.";
+    return "It's going to take quite a while to hatch.";
+  };
+
+  P.stepEggs = function (party, steps = 1) {
+    const hasFlame = (party || []).some((m) => !m.isEgg && (m.ability === "Flame Body" || m.ability === "Magma Armor"));
+    const mult = hasFlame ? 2 : 1;
+    const hatched = [];
+    for (let i = 0; i < (party || []).length; i++) {
+      const m = party[i];
+      if (!m || !m.isEgg) continue;
+      m.stepsLeft = Math.max(0, (m.stepsLeft || 0) - steps * mult);
+      if (m.stepsLeft <= 0) {
+        const baby = P.hatchEgg(m);
+        party[i] = baby;
+        hatched.push(baby);
+      }
+    }
+    return hatched;
+  };
+
+  P.hatchEgg = function (egg) {
+    return P.makeMon(egg.species, 1, {
+      ivs: egg.ivs,
+      nature: egg.nature,
+      ability: egg.ability || undefined,
+      isHA: !!egg.isHA,
+      ball: egg.ball || "pokeball",
+      shiny: !!egg.shiny,
+      moves: egg.eggMoves && egg.eggMoves.length ? egg.eggMoves : undefined,
+      friendship: 120,
+      originLang: egg.originLang || "en",
+      regionalForm: egg.regionalForm || null
+    });
+  };
+
+  // -------------------------------------------------------------------------
+  // SECTION 5 — FULL POKÉ BALL SHELF (All 11 Missing Balls + Real Modifiers!)
+  // -------------------------------------------------------------------------
+  const EXTRA_BALLS = {
+    heavyball:   { name: "Heavy Ball",   price: 0,    desc: "Weight modifier: <100kg -20, 200-300kg +20, >300kg +30.", icon: "", type: "ball", pocket: "balls", bonus: 1.0 },
+    fastball:    { name: "Fast Ball",    price: 0,    desc: "4× catch rate on targets with base Speed ≥ 100.", icon: "", type: "ball", pocket: "balls", bonus: 4.0 },
+    moonball:    { name: "Moon Ball",    price: 0,    desc: "4× catch rate on Moon Stone evolution families.", icon: "", type: "ball", pocket: "balls", bonus: 4.0 },
+    loveball:    { name: "Love Ball",    price: 0,    desc: "8× catch rate on same species & opposite gender.", icon: "", type: "ball", pocket: "balls", bonus: 8.0 },
+    dreamball:   { name: "Dream Ball",   price: 0,    desc: "4× catch rate on sleeping Pokémon.", icon: "", type: "ball", pocket: "balls", bonus: 4.0 },
+    beastball:   { name: "Beast Ball",   price: 0,    desc: "5× on Ultra Beasts; 0.1× on all other species (postgame).", icon: "", type: "ball", pocket: "balls", bonus: 5.0 },
+    friendball:  { name: "Friend Ball",  price: 0,    desc: "1× rate; sets caught Pokémon's friendship to 200.", icon: "", type: "ball", pocket: "balls", bonus: 1.0 },
+    healball:    { name: "Heal Ball",    price: 300,  badgeReq: 1, desc: "1× rate; fully heals HP, PP & status on capture.", icon: "", type: "ball", pocket: "balls", bonus: 1.0 },
+    luxuryball:  { name: "Luxury Ball",  price: 1000, badgeReq: 4, desc: "1× rate; grants +1 extra friendship on every gain.", icon: "", type: "ball", pocket: "balls", bonus: 1.0 },
+    premierball: { name: "Premier Ball", price: 0,    desc: "1× rate; bonus ball for buying 10+ Poké Balls at once.", icon: "", type: "ball", pocket: "balls", bonus: 1.0 },
+    cherishball: { name: "Cherish Ball", price: 0,    desc: "1× rate; reserved for special gift Pokémon.", icon: "", type: "ball", pocket: "balls", bonus: 1.0 }
+  };
+  Object.assign(P.ITEMS, EXTRA_BALLS);
+
+  P.BALL_COLORS = {
+    pokeball:"#ef4444", greatball:"#2563eb", ultraball:"#f59e0b", masterball:"#7c3aed",
+    heavyball:"#64748b", fastball:"#f97316", moonball:"#1e293b", loveball:"#f472b6",
+    dreamball:"#ec4899", beastball:"#0284c7", friendball:"#16a34a", healball:"#f9a8d4",
+    luxuryball:"#111827", premierball:"#f8fafc", cherishball:"#dc2626", quickball:"#3b82f6",
+    duskball:"#15803d", netball:"#0f766e", repeatball:"#d97706", timerball:"#e2e8f0", diveball:"#38bdf8", nestball:"#65a30d"
+  };
+
+  P.MOON_STONE_FAMILIES = new Set(["nidoranf","nidorina","nidoqueen","nidoranm","nidorino","nidoking","clefairy","clefable","jigglypuff","wigglytuff","skitty","delcatty","munna","musharna"]);
+  P.ULTRA_BEASTS = new Set(["nihilego","buzzwole","pheromosa","xurkitree","celesteela","kartana","guzzlord","poipole","naganadel","stakataka","blacephalon"]);
+
+  // Real weight lookup (hectograms) for Heavy Ball tiers when species lacks .weight
+  P.SPECIES_WEIGHT_KG = { pidgey:1.8, pikachu:6.0, squirtle:9.0, onix:210.0, snorlax:460.0, dondozo:220.0, wailord:398.0, solgaleo:230.0, lunala:120.0, necrozma:230.0, metagross:550.0 };
+  P.getWeightKg = function (speciesId) {
+    const sp = P.SPECIES && P.SPECIES[speciesId];
+    if (sp && sp.weight) return sp.weight / 10;
+    return P.SPECIES_WEIGHT_KG[speciesId] || 20.0;
+  };
+  P.calcHeavyBallMod = function (speciesId) {
+    const kg = P.getWeightKg(speciesId);
+    if (kg >= 300) return 30;
+    if (kg >= 200) return 20;
+    if (kg >= 100) return 0;
+    return -20;
+  };
+
+  const _origBallBonus = P.calcBallBonus;
+  P.calcBallBonus = function (itemId, ctx = {}) {
+    const target = ctx.target || {};
+    const sp = (P.SPECIES && P.SPECIES[target.species]) || { stats: { spe: 50 }, types: ["Normal"] };
+    const pl = ctx.playerMon || {};
+    switch (itemId) {
+      case "fastball":    return (sp.stats && sp.stats.spe >= 100) ? 4.0 : 1.0;
+      case "moonball":    return P.MOON_STONE_FAMILIES.has(target.species) ? 4.0 : 1.0;
+      case "loveball":    return (pl.species === target.species && pl.gender && target.gender && pl.gender !== "—" && pl.gender !== target.gender) ? 8.0 : 1.0;
+      case "dreamball":   return target.status === "slp" ? 4.0 : 1.0;
+      case "beastball":   return P.ULTRA_BEASTS.has(target.species) ? 5.0 : 0.1;
+      case "heavyball":
+      case "friendball":
+      case "healball":
+      case "luxuryball":
+      case "premierball":
+      case "cherishball": return 1.0;
+      default: return _origBallBonus ? _origBallBonus(itemId, ctx) : 1.0;
+    }
+  };
+
+  // Heavy Ball modifies catchRate additively (min 1) inside evaluateCatchAttempt!
+  const _origEvalCatch = P.evaluateCatchAttempt;
+  P.evaluateCatchAttempt = function (itemId, target, ctx = {}) {
+    if (itemId !== "heavyball") return _origEvalCatch(itemId, target, ctx);
+    const sp = (P.SPECIES && P.SPECIES[target.species]) || { catchRate: 45 };
+    const adjRate = Math.max(1, sp.catchRate + P.calcHeavyBallMod(target.species));
+    const origRate = sp.catchRate;
+    sp.catchRate = adjRate;
+    const out = _origEvalCatch("pokeball", target, ctx);
+    sp.catchRate = origRate;
+    out.heavyBallMod = P.calcHeavyBallMod(target.species);
+    out.adjustedRate = adjRate;
+    return out;
+  };
+
+  // -------------------------------------------------------------------------
+  // SECTION 6 — HELD ITEMS, 18 TYPE-RESIST BERRIES, POWER ITEMS, MINTS & CAPS
+  // -------------------------------------------------------------------------
+  P.TYPE_RESIST_BERRIES = {
+    Fire:"occaBerry", Water:"passhoBerry", Electric:"wacanBerry", Grass:"rindoBerry", Ice:"yacheBerry",
+    Fighting:"chopleBerry", Poison:"kebiaBerry", Ground:"shucaBerry", Flying:"cobaBerry", Psychic:"payapaBerry",
+    Bug:"tangaBerry", Rock:"chartiBerry", Ghost:"kasibBerry", Dragon:"habanBerry", Dark:"colburBerry",
+    Steel:"babiriBerry", Normal:"chilanBerry", Fairy:"roseliBerry"
+  };
+  P.POWER_ITEM_EV = {
+    powerWeight:"hp", powerBracer:"atk", powerBelt:"def", powerLens:"spa", powerBand:"spd", powerAnklet:"spe"
+  };
+  const EXTRA_HELD = {
+    focusBand:      { name: "Focus Band",      desc: "10% chance to endure a KO hit at 1 HP (not consumed)." },
+    weaknessPolicy: { name: "Weakness Policy", desc: "Super-effective hit raises Atk & SpA +2 stages (consumed)." },
+    lumBerry:       { name: "Lum Berry",       desc: "Cures any status condition once." },
+    oranBerry:      { name: "Oran Berry",      desc: "Restores 10 HP at ≤50% HP (consumed)." },
+    sitrusBerry:    { name: "Sitrus Berry",    desc: "Restores 25% max HP at ≤50% HP (consumed)." },
+    amuletCoin:     { name: "Amulet Coin",     desc: "Doubles trainer prize money if holder participates." },
+    luckIncense:    { name: "Luck Incense",    desc: "Doubles trainer prize money if holder participates." },
+    smokeBall:      { name: "Smoke Ball",      desc: "Guarantees escape from wild battles." },
+    everstone:      { name: "Everstone",       desc: "Prevents evolution; passes nature & regional form in breeding." },
+    destinyKnot:    { name: "Destiny Knot",    desc: "Passes 5 random IVs in breeding; reflects infatuation." },
+    smoothRock:     { name: "Smooth Rock",     desc: "Sandstorm set by holder lasts 8 turns instead of 5." },
+    icyRock:        { name: "Icy Rock",        desc: "Snow set by holder lasts 8 turns instead of 5." },
+    powerWeight:    { name: "Power Weight",    desc: "+8 HP EV after battle; halves Speed while held." },
+    powerBracer:    { name: "Power Bracer",    desc: "+8 Atk EV after battle; halves Speed while held." },
+    powerBelt:      { name: "Power Belt",      desc: "+8 Def EV after battle; halves Speed while held." },
+    powerLens:      { name: "Power Lens",      desc: "+8 SpA EV after battle; halves Speed while held." },
+    powerBand:      { name: "Power Band",      desc: "+8 SpD EV after battle; halves Speed while held." },
+    powerAnklet:    { name: "Power Anklet",    desc: "+8 Spe EV after battle; halves Speed while held." }
+  };
+  Object.entries(P.TYPE_RESIST_BERRIES).forEach(([t, id]) => {
+    const nice = id.replace("Berry", "").replace(/^./, (c) => c.toUpperCase()) + " Berry";
+    EXTRA_HELD[id] = { name: nice, desc: `Halves one super-effective ${t}-type hit (consumed).`, resistType: t };
+  });
+  Object.assign(P.HELD_ITEMS, EXTRA_HELD);
+  Object.entries(EXTRA_HELD).forEach(([id, obj]) => {
+    if (!P.ITEMS[id]) {
+      P.ITEMS[id] = { name: obj.name, price: 0, desc: obj.desc, icon: "", type: "held", pocket: id.endsWith("Berry") ? "berries" : "items" };
+    }
+  });
+  // Utility items: Good Rod, Super Rod, Bottle Caps, Nature Mints, EV Berries, Vitamins
+  const EXTRA_UTIL = {
+    goodRod:       { name: "Good Rod",       price: 0, desc: "A decent fishing rod for lakes and rivers.", type: "key", pocket: "key", registerable: true },
+    superRod:      { name: "Super Rod",      price: 0, desc: "High-grade rod for rare deep-water catches.", type: "key", pocket: "key", registerable: true },
+    goldBottleCap: { name: "Gold Bottle Cap",price: 0, desc: "Hyper Trains all 6 IVs at Lv.100 (Battle Institute).", type: "hyper", pocket: "items" },
+    adamantMint:   { name: "Adamant Mint",   price: 0, desc: "Changes effective stat nature to Adamant.", type: "mint", mintNature: "Adamant", pocket: "items" },
+    modestMint:    { name: "Modest Mint",    price: 0, desc: "Changes effective stat nature to Modest.", type: "mint", mintNature: "Modest", pocket: "items" },
+    jollyMint:     { name: "Jolly Mint",     price: 0, desc: "Changes effective stat nature to Jolly.", type: "mint", mintNature: "Jolly", pocket: "items" },
+    timidMint:     { name: "Timid Mint",     price: 0, desc: "Changes effective stat nature to Timid.", type: "mint", mintNature: "Timid", pocket: "items" },
+    pomegBerry:    { name: "Pomeg Berry",    price: 0, desc: "+10 Friendship, -10 HP EV.", type: "evBerry", evStat: "hp", pocket: "berries" },
+    kelpsyBerry:   { name: "Kelpsy Berry",   price: 0, desc: "+10 Friendship, -10 Atk EV.", type: "evBerry", evStat: "atk", pocket: "berries" },
+    protein:       { name: "Protein",        price: 10000, badgeReq: 5, desc: "+10 Atk EV, +5 Friendship.", type: "vitamin", evStat: "atk", pocket: "medicine" },
+    calcium:       { name: "Calcium",        price: 10000, badgeReq: 5, desc: "+10 SpA EV, +5 Friendship.", type: "vitamin", evStat: "spa", pocket: "medicine" }
+  };
+  Object.assign(P.ITEMS, EXTRA_UTIL);
+
+  // -------------------------------------------------------------------------
+  // SECTION 7 — MONEY RULES (Per-Class Base Payout × Last Level, Amulet/Luck, Pay Day)
+  // -------------------------------------------------------------------------
+  P.TRAINER_BASE_PAYOUTS = {
+    "Youngster": 16, "Lass": 16, "Bug Catcher": 16, "Camper": 20, "Picnicker": 20,
+    "Hiker": 32, "Fisherman": 32, "Ranger": 60, "Ace Trainer": 60, "Rival": 80,
+    "Gym Leader": 120, "Elite Four": 160, "Champion": 200, "Boss": 120, "Trainer": 40
+  };
+  P.calcTrainerPrize = function (trainer, lastEnemyMon, amuletUsed = false) {
+    if (!trainer) return 0;
+    const lv = (lastEnemyMon && lastEnemyMon.level) || 5;
+    const base = P.TRAINER_BASE_PAYOUTS[trainer.cls] || P.TRAINER_BASE_PAYOUTS[trainer.title] || (trainer.aiTier === "boss" ? 160 : trainer.aiTier === "gym" ? 120 : 40);
+    const total = (trainer.reward && trainer.useFixedReward) ? trainer.reward : base * lv;
+    return total * (amuletUsed ? 2 : 1);
+  };
+
+  // -------------------------------------------------------------------------
+  // SECTION 8 — REAL CLOCK TIME (Diamond/Pearl Split) & AREA WEATHER
+  // -------------------------------------------------------------------------
+  P._debugHour = null;
+  P.getTimePeriod = function () {
+    const h = (P._debugHour !== null && P._debugHour !== undefined) ? P._debugHour : new Date().getHours();
+    if (h >= 4 && h <= 9) return "morning";
+    if (h >= 10 && h <= 19) return "day";
+    return "night"; // 20:00–03:59
+  };
+  P.AREA_WEATHER = {
+    route3: "rain", route9: "sand", route10: "sand", route14: "rain", route16: "snow"
+  };
+  // Add Night Encounter Pools across key routes (ALL sum to EXACT 100%!)
+  if (P.ROUTE_TABLES) {
+    if (P.ROUTE_TABLES.route2) P.ROUTE_TABLES.route2.night = [["hoothoot",35],["skwovet",30],["bounsweet",20],["poochyena",15]];
+    if (P.ROUTE_TABLES.route3) P.ROUTE_TABLES.route3.night = [["hoothoot",30],["surskit",25],["budew",20],["shroomish",15],["ralts",10]];
+    if (P.ROUTE_TABLES.route4) P.ROUTE_TABLES.route4.night = [["phantump",35],["morelull",25],["spinarak",20],["venipede",15],["eevee",5]];
+    if (P.ROUTE_TABLES.route5) P.ROUTE_TABLES.route5.night = [["shinx",30],["hoothoot",25],["wooper",25],["tympole",20]];
+    if (P.ROUTE_TABLES.route13) P.ROUTE_TABLES.route13.night = [["misdreavus",35],["murkrow",30],["sinistea",20],["goomy",12],["dreepy",3]];
+  }
+
+  // -------------------------------------------------------------------------
+  // SECTION 9 — FISHING, SURF, TRADES, ROAMER, MODERN ESCAPE, VERSION EXCLUSIVES
+  // -------------------------------------------------------------------------
+  P.FISHING_TABLES = {
+    oldRod:   { brindle_lake:[["magikarp",80],["feebas",20]], route5:[["magikarp",75],["buizel",25]], route6:[["magikarp",70],["tentacool",30]], default:[["magikarp",100]] },
+    goodRod:  { brindle_lake:[["magikarp",40],["goldeen",40],["barboach",20]], route6:[["tentacool",50],["chinchou",35],["clauncher",15]], default:[["magikarp",50],["goldeen",50]] },
+    superRod: { brindle_lake:[["gyarados",45],["whiscash",35],["feebas",20]], route6:[["gyarados",40],["lantern",35],["dhelmise",25]], default:[["gyarados",100]] }
+  };
+  P.SURF_TABLES = {
+    brindle_lake:[["marill",50],["wooper",30],["buizel",20]],
+    route5:[["buizel",40],["shellos",35],["wingull",25]],
+    route6:[["tentacool",45],["wingull",35],["finizen",20]],
+    route20:[["frillish",40],["wailmer",30],["mantine",20],["lapras",10]],
+    default:[["tentacool",60],["wingull",40]]
+  };
+
+  // Editable In-Game NPC Trades (4 proposed defaults — flagged for owner approval!)
+  P.NPC_TRADES = [
+    { id: "trade_bw", town: "bellwether", npc: "Tessa", wants: "bidoof", gives: "ralts", nickname: "Chime", ot: "Tessa", heldItem: "oranBerry", originLang: "jp", level: 8 },
+    { id: "trade_mm", town: "mossmere",   npc: "Bram",  wants: "hoppip", gives: "shroomish", nickname: "Spore", ot: "Bram", heldItem: "sitrusBerry", originLang: "fr", level: 14 },
+    { id: "trade_lp", town: "lumenport",  npc: "Nora",  wants: "wingull", gives: "chinchou", nickname: "Lantern", ot: "Nora", heldItem: "dampRock", originLang: "es", level: 22 },
+    { id: "trade_fe", town: "ferrum",     npc: "Oren",  wants: "aron",   gives: "beldum", nickname: "Rivets", ot: "Oren", heldItem: "metalCoat", originLang: "de", level: 28 }
+  ];
+
+  // Editable Roaming Legendary Default (from bible roster — flagged for owner approval!)
+  P.ROAMER = { species: "necrozma", level: 70, unlockFlag: "champion", routes: ["route5","route8","route12","route15","route17"], hp: null, status: null, active: true };
+
+  // Editable Version Exclusives Table (INACTIVE until owner approves!)
+  P.VERSION_EXCLUSIVES = {
+    active: false,
+    pairs: [
+      { eclipse: "solrock",   aurora: "lunatone" },
+      { eclipse: "zangoose",  aurora: "seviper" },
+      { eclipse: "growlithe", aurora: "vulpix" },
+      { eclipse: "rufflet",   aurora: "vullaby" },
+      { eclipse: "clauncher", aurora: "skrelp" },
+      { eclipse: "solgaleo",  aurora: "lunala" }
+    ]
+  };
+
+  // Real Modern Wild Escape Formula!
+  P.calcWildEscape = function (leadMon, wildMon, attempts = 1, canTrap = false) {
+    if (leadMon && (leadMon.ability === "Run Away" || leadMon.heldItem === "smokeBall")) {
+      return { escaped: true, guaranteed: true, f: 256, roll: 0 };
+    }
+    if (canTrap || (wildMon && (wildMon.ability === "Shadow Tag" || wildMon.ability === "Arena Trap"))) {
+      return { escaped: false, trapped: true, f: 0, roll: 255 };
+    }
+    const leadSpe = Math.max(1, (leadMon && leadMon.stats && leadMon.stats.spe) || 10);
+    const wildSpe = Math.max(1, (wildMon && wildMon.stats && wildMon.stats.spe) || 10);
+    if (leadSpe >= wildSpe) return { escaped: true, guaranteed: true, f: 256, roll: 0 };
+    const f = (Math.floor((leadSpe * 128) / wildSpe) + 30 * Math.max(1, attempts)) % 256;
+    const roll = Math.floor(Math.random() * 256);
+    return { escaped: roll < f, f, roll };
+  };
+
+  // -------------------------------------------------------------------------
+  // SECTION 10 — POSTGAME TOOLBOX, EXACT POKÉRUS (3/65536), INDIVIDUAL SIZE, DEX REWARDS
+  // -------------------------------------------------------------------------
+  P.judgeIVPhrase = function (iv, hyperTrained = false) {
+    if (hyperTrained) return "Hyper Trained!";
+    if (iv >= 31) return "Best";
+    if (iv === 30) return "Fantastic";
+    if (iv >= 26) return "Very Good";
+    if (iv >= 16) return "Pretty Good";
+    if (iv >= 1)  return "Decent";
+    return "No Good";
+  };
+
+  P.applyHyperTraining = function (mon, statKey, isGold = false) {
+    if (!mon || mon.level < 100) return { ok: false, reason: "Requires Level 100!" };
+    if (!mon.hyperTrained) mon.hyperTrained = {};
+    if (isGold) {
+      ["hp","atk","def","spa","spd","spe"].forEach((k) => { mon.hyperTrained[k] = true; });
+    } else {
+      mon.hyperTrained[statKey] = true;
+    }
+    P.recalcMonStats(mon);
+    return { ok: true };
+  };
+
+  P.applyMint = function (mon, mintNature) {
+    if (!mon || !P.NATURES[mintNature]) return false;
+    mon.mintNature = mintNature; // Effective stats change; listed mon.nature NEVER changes!
+    P.recalcMonStats(mon);
+    return true;
+  };
+
+  P.getSizeMark = (scale) => {
+    const s = Number(scale) || 1;
+    if (s <= 0.84) return "XXS";
+    if (s <= 0.91) return "XS";
+    if (s >= 1.16) return "XXL";
+    if (s >= 1.09) return "XL";
+    return "M";
+  };
+
+  P.getPokedexCompletionStatus = function (state) {
+    const caught = (state && state.caught) ? state.caught.length : 0;
+    const total = (P.ALL_DEX && P.ALL_DEX.length) || 1025;
+    const complete = caught >= total;
+    return { caught, total, complete, diplomaEarned: complete, shinyCharmEligible: complete };
+  };
+
+  // Exact modern stat calc respects mintNature & hyperTrained (while keeping real IVs/nature intact for breeding!)
+  const _v16CalcStats = P.calcStats;
+  P.calcStats = function (speciesId, level, opts = {}) {
+    const effIvs = Object.assign({}, opts.ivs || { hp:15,atk:15,def:15,spa:15,spd:15,spe:15 });
+    if (opts.hyperTrained) {
+      ["hp","atk","def","spa","spd","spe"].forEach((k) => { if (opts.hyperTrained[k]) effIvs[k] = 31; });
+    }
+    return _v16CalcStats(speciesId, level, Object.assign({}, opts, { ivs: effIvs, nature: opts.mintNature || opts.nature }));
+  };
+  P.recalcMonStats = function (mon) {
+    const oldMax = mon.stats.maxHp || 1;
+    const ratio = mon.hp / oldMax;
+    const baseOverride = mon._mega ? mon._mega.stats : null;
+    mon.stats = P.calcStats(mon.species, mon.level, {
+      ivs: mon.ivs, evs: mon.evs, nature: mon.nature, mintNature: mon.mintNature, hyperTrained: mon.hyperTrained, baseOverride
+    });
+    mon.hp = Math.min(mon.stats.maxHp, Math.max(mon.hp > 0 ? 1 : 0, Math.round(mon.stats.maxHp * ratio)));
+  };
+
+  // Exact Pokérus odds (3 / 65536) + active (1–4 days) vs cured dot!
+  P.rollPokerus = function (party) {
+    if (!party || !party.length) return false;
+    for (let i = 0; i < party.length; i++) {
+      if (party[i].pokerus && party[i].pokerusState !== "cured") {
+        if (i > 0 && !party[i - 1].pokerus && Math.random() < 0.33) { party[i - 1].pokerus = true; party[i - 1].pokerusState = "active"; party[i - 1].pokerusDays = 1 + Math.floor(Math.random() * 4); }
+        if (i + 1 < party.length && !party[i + 1].pokerus && Math.random() < 0.33) { party[i + 1].pokerus = true; party[i + 1].pokerusState = "active"; party[i + 1].pokerusDays = 1 + Math.floor(Math.random() * 4); }
+      }
+    }
+    if (Math.random() < (3 / 65536)) {
+      party[0].pokerus = true;
+      party[0].pokerusState = "active";
+      party[0].pokerusDays = 1 + Math.floor(Math.random() * 4);
+      return true;
+    }
+    return false;
+  };
+
+  // Wrap P.makeMon cleanly so EVERY individual gets ball, sizeScale, originLang, real baseHappiness, accurate gender, & 1/4096 shiny!
+  const _v16MakeMon = P.makeMon;
+  P.makeMon = function (speciesId, level, opts = {}) {
+    const mon = _v16MakeMon(speciesId, level, Object.assign({}, opts, { shiny: opts.shiny }));
+    mon.gender = opts.gender || P.rollGender(speciesId);
+    mon.shiny = P.rollShiny(Object.assign({}, opts, { speciesId }));
+    mon.ball = opts.ball || (opts.isGift ? "cherishball" : "pokeball");
+    mon.originLang = opts.originLang || "en";
+    mon.ot = opts.ot || (P.Game && P.Game.state && P.Game.state.playerName) || "Player";
+    mon.friendship = opts.friendship !== undefined ? opts.friendship : (opts.fromEgg ? 120 : P.getBaseHappiness(speciesId));
+    mon.sizeScale = opts.sizeScale !== undefined ? opts.sizeScale : +(0.80 + Math.random() * 0.40).toFixed(3);
+    mon.sizeMark = P.getSizeMark(mon.sizeScale);
+    mon.regionalForm = opts.regionalForm || null;
+    mon.mintNature = opts.mintNature || null;
+    mon.hyperTrained = opts.hyperTrained || {};
+    if (opts.pokerus) { mon.pokerus = true; mon.pokerusState = opts.pokerusState || "active"; mon.pokerusDays = opts.pokerusDays || 2; }
+    // Wild Abra-line Teleport check & Power Item stats handled at battle runtime
+    return mon;
   };
 })(window.POKE);
 /* Pokemon: Echoes of the Hollow Star — Battle, Catching, Leveling & Evolution */
@@ -7277,6 +8429,7 @@ window.POKE = window.POKE || {};
         mega: !!mon._mega,
         megaSuffix: mon._mega && / X$/i.test(mon._mega.name) ? "X" : mon._mega && / Y$/i.test(mon._mega.name) ? "Y" : "",
         gmax: !!mon._dmax,
+        sizeScale: mon.sizeScale || 1.0,
         backView: isBack
       });
       const mkKey = (m) => m ? `${m.species}_${m.shiny?"s":"r"}_${m._mega?m._mega.name:""}_${m._dmax?"g":""}` : "";
@@ -7356,10 +8509,11 @@ window.POKE = window.POKE || {};
     imgEl.style.display = "block";
     imgEl.alt = sp.name + " (back)";
     imgEl.style.transform = "none"; // Never mirror!
-    const urls = shiny
-      ? [sp.dex <= 649 ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC(sp.dex), P.SPRITE_BACK_STATIC(sp.dex)].filter(Boolean)
-      : [sp.dex <= 649 ? P.SPRITE_BACK_ANIM(sp.dex) : null, P.SPRITE_BACK_STATIC(sp.dex)].filter(Boolean);
-    let idx = 0;
+    const urls = (P.AssetQueue && P.AssetQueue.getSpriteChain)
+      ? P.AssetQueue.getSpriteChain(sp.dex, { backView: true, shiny: !!shiny, allowRegularFallback: false })
+      : (shiny
+          ? [sp.dex <= 649 ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC(sp.dex), P.SPRITE_BACK_STATIC(sp.dex)].filter(Boolean)
+          : [sp.dex <= 649 ? P.SPRITE_BACK_ANIM(sp.dex) : null, P.SPRITE_BACK_STATIC(sp.dex)].filter(Boolean));
     const mountRear3D = () => {
       imgEl.style.display = "none";
       if (!back3dEl || typeof THREE === "undefined" || !P.buildPokemon3D) {
@@ -7385,7 +8539,7 @@ window.POKE = window.POKE || {};
       back3dEl.appendChild(_back3dRenderer.domElement);
       while (_back3dScene.children.length > 2) _back3dScene.remove(_back3dScene.children[2]);
       const m = P.buildPokemon3D(speciesId, false, shiny, 1.0);
-      m.rotation.y = Math.PI; // Rear view facing away toward opponent!
+      m.rotation.y = Math.PI;
       _back3dScene.add(m);
       if (_back3dRaf) cancelAnimationFrame(_back3dRaf);
       const tick = (t) => {
@@ -7396,6 +8550,11 @@ window.POKE = window.POKE || {};
       };
       _back3dRaf = requestAnimationFrame(tick);
     };
+    if (P.AssetQueue && P.AssetQueue.loadImageWithFallback) {
+      P.AssetQueue.loadImageWithFallback(imgEl, urls, speciesId, mountRear3D);
+      return;
+    }
+    let idx = 0;
     imgEl.onerror = () => {
       idx++;
       if (idx < urls.length) imgEl.src = urls[idx];
@@ -7493,7 +8652,7 @@ window.POKE = window.POKE || {};
       return this.enemyTeam[this.enemyIdx];
     },
 
-    async start({ gameState, enemyTeam, trainer = null, weather = "none", terrain = "none", powerSpot = false, isDouble = false, tutorialMode = false, catchDemo = false, biome = "hearth", isCave = false, isNight = false, isWater = false, isFishing = false, onFinish }) {
+    async start({ gameState, enemyTeam, trainer = null, weather = "none", terrain = "none", powerSpot = false, isDouble = false, tutorialMode = false, catchDemo = false, biome = "hearth", mapId = null, isCave = false, isNight = undefined, isWater = false, isFishing = false, onFinish }) {
       if (this.active) return;
       this.active = true;
       this.busy = true;
@@ -7503,11 +8662,16 @@ window.POKE = window.POKE || {};
       this.enemyTeam = enemyTeam;
       this.enemyIdx = 0;
       this.turnCount = 1;
+      this._runAttempts = 0;
+      this._payDayCoins = 0;
+      this._trapped = false;
+      this._amuletUsed = false;
       this.tutorialMode = !!tutorialMode;
       this.catchDemo = !!catchDemo;
       this.biome = biome;
+      this.mapId = mapId;
       this.isCave = !!isCave;
-      this.isNight = !!isNight;
+      this.isNight = isNight !== undefined ? !!isNight : !!(P.getTimePeriod && P.getTimePeriod() === "night");
       this.isWater = !!isWater;
       this.isFishing = !!isFishing;
       this._tutWeakShown = false;
@@ -7521,8 +8685,10 @@ window.POKE = window.POKE || {};
       this.isDouble = !!isDouble || !!(trainer && (trainer.isDouble || trainer.format === "doubles"));
       this.aiTier = (trainer && trainer.aiTier) || (trainer ? "route" : "wild");
       this.playerToxicSpikes = false;
-      this.weather = weather;
-      this.weatherTurns = weather !== "none" ? 5 : 0;
+      // Part B Section 8: seed battle weather from area weather map when caller leaves weather "none"
+      const areaW = mapId && P.AREA_WEATHER ? P.AREA_WEATHER[mapId] : null;
+      this.weather = weather !== "none" ? weather : (areaW || "none");
+      this.weatherTurns = this.weather !== "none" ? (weather !== "none" ? 5 : 99) : 0;
       this.terrain = terrain;
       this.terrainTurns = terrain !== "none" ? 5 : 0;
       this.onFinish = onFinish;
@@ -7532,6 +8698,9 @@ window.POKE = window.POKE || {};
       // First conscious party member
       this.playerIdx = this.state.party.findIndex((m) => m.hp > 0);
       if (this.playerIdx === -1) this.playerIdx = 0;
+      const pmInitCheck = this.getPlayerMon();
+      if (pmInitCheck && (pmInitCheck.heldItem === "amuletCoin" || pmInitCheck.heldItem === "luckIncense")) this._amuletUsed = true;
+      if (pmInitCheck) delete pmInitCheck._choiceLocked;
 
       // Mark enemy as seen in Pokedex
       this.markSeen(this.getEnemyMon().species);
@@ -7657,7 +8826,7 @@ window.POKE = window.POKE || {};
       const pm = this.getPlayerMon();
       const em = this.getEnemyMon();
 
-      els.enemyName.innerHTML = `${em._mega ? em._mega.name : P.monDisplayName(em)}${em.shiny ? ' <span class="shiny-badge">SHINY</span>' : ""}${em._tera ? ` <span class="tera-badge">${em.teraType}</span>` : ""}`;
+      els.enemyName.innerHTML = `${em._mega ? em._mega.name : P.monDisplayName(em)}${em.gender && em.gender !== "—" ? ` <span style="font-size:11px;opacity:0.8">${em.gender === "M" ? "♂" : "♀"}</span>` : ""}${P.shinyStarHtml ? P.shinyStarHtml(em) : (em.shiny ? ' <span class="shiny-badge">SHINY</span>' : "")}${em._tera ? ` <span class="tera-badge">${em.teraType}</span>` : ""}`;
       els.enemyLv.textContent = `Lv.${em.level}`;
       const ePct = Math.max(0, Math.min(100, (em.hp / em.stats.maxHp) * 100));
       els.enemyHpFill.style.width = ePct + "%";
@@ -7695,7 +8864,7 @@ window.POKE = window.POKE || {};
       }
       if (P.Battle3D && P.Battle3D.running) P.Battle3D.syncMons(pm, em);
 
-      els.playerName.innerHTML = `${P.monDisplayName(pm)}${pm.shiny ? ' <span class="shiny-badge">SHINY</span>' : ""}${pm.pokerus ? ' <span class="pkrs-badge">PKRS</span>' : ""}${pm._mega ? ' <span class="mega-badge">MEGA</span>' : ""}${pm._tera ? ` <span class="tera-badge">TERA ${pm.teraType}</span>` : ""}`;
+      els.playerName.innerHTML = `${P.monDisplayName(pm)}${pm.gender && pm.gender !== "—" ? ` <span style="font-size:11px;opacity:0.8">${pm.gender === "M" ? "♂" : "♀"}</span>` : ""}${P.shinyStarHtml ? P.shinyStarHtml(pm) : (pm.shiny ? ' <span class="shiny-badge">SHINY</span>' : "")}${pm.pokerus ? ` <span class="pkrs-badge">${pm.pokerusState === "cured" ? "•" : "PKRS"}</span>` : ""}${pm._mega ? ' <span class="mega-badge">MEGA</span>' : ""}${pm._tera ? ` <span class="tera-badge">TERA ${pm.teraType}</span>` : ""}`;
       els.playerLv.textContent = `Lv.${pm.level}`;
       const pPct = Math.max(0, Math.min(100, (pm.hp / pm.stats.maxHp) * 100));
       els.playerHpFill.style.width = pPct + "%";
@@ -8018,8 +9187,23 @@ window.POKE = window.POKE || {};
       }
       this.busy = true;
       this.showMenu("none");
-      await this.say("Got away safely!", 650);
-      this.close("run");
+      this._runAttempts = (this._runAttempts || 0) + 1;
+      const pm = this.getPlayerMon(), em = this.getEnemyMon();
+      const res = P.calcWildEscape ? P.calcWildEscape(pm, em, this._runAttempts, this._trapped) : { escaped: true };
+      if (res.trapped) {
+        await this.say(`${P.monDisplayName(pm)} can't escape!`, 850);
+        await this.enemyTurn();
+        if (this.active) { this.busy = false; this.showMenu("main"); }
+        return;
+      }
+      if (res.escaped) {
+        await this.say("Got away safely!", 650);
+        this.close("run");
+      } else {
+        await this.say("Can't escape!", 750);
+        await this.enemyTurn();
+        if (this.active) { this.busy = false; this.showMenu("main"); }
+      }
     },
 
     async useItem(itemKey) {
@@ -8121,7 +9305,14 @@ window.POKE = window.POKE || {};
         els.enemyImg.style.opacity = "1";
         els.enemyFb.style.opacity = "1";
         this.markCaught(enemy.species);
-        const newMon = Object.assign({}, enemy, { friendship: 70 });
+        const ballId = item.id || this._lastBallId || "pokeball";
+        const newMon = Object.assign({}, enemy, { ball: ballId });
+        if (ballId === "friendball") newMon.friendship = 200;
+        else if (newMon.friendship === undefined) newMon.friendship = P.getBaseHappiness ? P.getBaseHappiness(newMon.species) : 70;
+        if (ballId === "healball") {
+          newMon.hp = newMon.stats.maxHp; newMon.status = null;
+          (newMon.moves || []).forEach((mv) => { mv.pp = mv.maxPp; });
+        }
         if (this.state.party.length < 6) {
           this.state.party.push(newMon);
           await this.say(`${P.monDisplayName(newMon)} joined your party!`);
@@ -8157,7 +9348,17 @@ window.POKE = window.POKE || {};
 
       const pm = this.getPlayerMon();
       const em = this.getEnemyMon();
-      const pMoveSlot = pm.moves[moveIdx];
+      let pMoveSlot = pm.moves[moveIdx];
+      // Part B Section 6: Choice Band/Specs/Scarf lock to first chosen move!
+      if (["choiceBand","choiceSpecs","choiceScarf"].includes(pm.heldItem)) {
+        if (pm._choiceLocked && pm._choiceLocked !== pMoveSlot.id) {
+          const lockedSlot = pm.moves.find((m) => m.id === pm._choiceLocked && m.pp > 0);
+          if (lockedSlot) pMoveSlot = lockedSlot;
+        } else {
+          pm._choiceLocked = pMoveSlot.id;
+        }
+      }
+      if (pm.heldItem === "amuletCoin" || pm.heldItem === "luckIncense") this._amuletUsed = true;
       pMoveSlot.pp = Math.max(0, pMoveSlot.pp - 1);
       const pMove = P.MOVES[pMoveSlot.id];
 
@@ -8166,9 +9367,10 @@ window.POKE = window.POKE || {};
       if (eMoveSlot.pp > 0) eMoveSlot.pp--;
       const eMove = P.MOVES[eMoveSlot.id];
 
-      // Turn order: priority first, then effective speed (paralysis halves speed)
-      const pSpe = pm.stats.spe * STAGE_MULT(this.stagesP.spe) * (pm.status === "par" ? 0.5 : 1);
-      const eSpe = em.stats.spe * STAGE_MULT(this.stagesE.spe) * (em.status === "par" ? 0.5 : 1);
+      // Turn order: priority first, then effective speed (paralysis halves, Choice Scarf 1.5x, Power item 0.5x!)
+      const speMult = (m) => (m.status === "par" ? 0.5 : 1) * (m.heldItem === "choiceScarf" ? 1.5 : 1) * (P.POWER_ITEM_EV && P.POWER_ITEM_EV[m.heldItem] ? 0.5 : 1) * (P.ABILITY_HOOKS ? P.ABILITY_HOOKS.speedMult(m, this) : 1);
+      const pSpe = pm.stats.spe * STAGE_MULT(this.stagesP.spe) * speMult(pm);
+      const eSpe = em.stats.spe * STAGE_MULT(this.stagesE.spe) * speMult(em);
       const pPri = pMove.priority || 0;
       const ePri = eMove.priority || 0;
       const playerFirst = pPri > ePri || (pPri === ePri && (pSpe > eSpe || (pSpe === eSpe && Math.random() < 0.5)));
@@ -8306,6 +9508,16 @@ window.POKE = window.POKE || {};
       if (move.cat === "Status") {
         if (P.Audio) P.Audio.sfx("status");
         this.spawnSparkles(isPlayerAttacking ? "enemy" : "player");
+        if (move.trap) {
+          this._trapped = true;
+          await this.say(`${dName} can no longer escape!`, 850);
+          return;
+        }
+        if (move.flee && !this.isTrainer && !isPlayerAttacking) {
+          if (this._trapped) await this.say("But it failed! It's trapped!", 750);
+          else { await this.say(`${aName} teleported away!`, 750); this.close("run"); }
+          return;
+        }
         if (move.stat) {
           const targetObj = move.stat.target === "self" ? atkStages : defStages;
           const targetName = move.stat.target === "self" ? aName : dName;
@@ -8341,7 +9553,13 @@ window.POKE = window.POKE || {};
       if (this.weather === "sand" && move.cat === "Special" && (P.SPECIES[defender.species]?.types || []).includes("Rock")) defStat *= 1.5;
       if (this.weather === "snow" && move.cat === "Physical" && (P.SPECIES[defender.species]?.types || []).includes("Ice")) defStat *= 1.5;
 
-      const base = (((2 * attacker.level) / 5 + 2) * move.power * (atkStat / Math.max(1, defStat))) / 50 + 2;
+      // Dynamic Friendship Power (Return / Frustration)
+      let effPower = move.power;
+      if (P.calcFriendshipMovePower) {
+        const dynP = P.calcFriendshipMovePower(move.id || move.name.toLowerCase(), attacker);
+        if (dynP !== null) effPower = dynP;
+      }
+      const base = (((2 * attacker.level) / 5 + 2) * effPower * (atkStat / Math.max(1, defStat))) / 50 + 2;
 
       const baseTypes = attacker._mega ? attacker._mega.types : P.SPECIES[attacker.species].types;
       const defTypes = defender._tera ? [defender.teraType] : (defender._mega ? defender._mega.types : P.SPECIES[defender.species].types);
@@ -8380,7 +9598,17 @@ window.POKE = window.POKE || {};
       if (attacker._dmax) mod *= 1.25;
       if (move.spread && this.isDouble) mod *= 0.85;
 
+      // Part B Section 6: 18 Type-Resist Berries halve 1 super-effective hit & are consumed!
+      let resistBerryUsed = null;
+      if (typeEff >= 2 && P.TYPE_RESIST_BERRIES && defender.heldItem === P.TYPE_RESIST_BERRIES[move.type]) {
+        mod *= 0.5;
+        resistBerryUsed = P.HELD_ITEMS[defender.heldItem] ? P.HELD_ITEMS[defender.heldItem].name : defender.heldItem;
+        defender.heldItem = "none";
+      }
       const dmg = typeEff === 0 ? 0 : Math.max(1, Math.floor(base * stab * typeEff * crit * roll * mod));
+      if (move.name === "Pay Day" && dmg > 0 && isPlayerAttacking) {
+        this._payDayCoins = (this._payDayCoins || 0) + attacker.level * 5;
+      }
 
       // V16 FIX 13: Real 3D Attack Lunge + Hit Flinch (zero scale change!) + Cries & SFX!
       const atkSide = isPlayerAttacking ? "player" : "enemy";
@@ -8412,9 +9640,10 @@ window.POKE = window.POKE || {};
       targetImg.classList.add("hit-shake");
       setTimeout(() => targetImg.classList.remove("hit-shake"), 320);
 
-      // Sturdy / High-friendship / Focus Sash endure check!
+      // Sturdy / Focus Sash / Focus Band (10% not consumed) / High-friendship endure check!
       let endured = false;
       let sashUsed = false;
+      let bandUsed = false;
       let sturdyUsed = false;
       if (defender.hp === defender.stats.maxHp && defender.ability === "Sturdy" && defender.hp - dmg <= 0) {
         defender.hp = 1;
@@ -8422,7 +9651,11 @@ window.POKE = window.POKE || {};
       } else if (defender.hp === defender.stats.maxHp && defender.heldItem === "focusSash" && !defender._sashUsed && defender.hp - dmg <= 0) {
         defender.hp = 1;
         defender._sashUsed = true;
+        defender.heldItem = "none";
         sashUsed = true;
+      } else if (defender.heldItem === "focusBand" && defender.hp - dmg <= 0 && Math.random() < 0.1) {
+        defender.hp = 1;
+        bandUsed = true;
       } else if (!isPlayerAttacking && defender.hp - dmg <= 0 && defender.hp > 1 && defender.friendship >= 120 && Math.random() < 0.16) {
         defender.hp = 1;
         endured = true;
@@ -8437,9 +9670,32 @@ window.POKE = window.POKE || {};
         if (typeEff >= 2) await this.say("It's super effective!", 750);
         else if (typeEff > 0 && typeEff < 1) await this.say("It's not very effective...", 750);
       }
+      if (resistBerryUsed) await this.say(`${dName}'s ${resistBerryUsed} weakened the damage!`, 800);
       if (sturdyUsed) await this.say(`${dName} endured the hit with Sturdy!`, 950);
       if (sashUsed) await this.say(`${dName} hung on using its Focus Sash!`, 950);
+      if (bandUsed) await this.say(`${dName} hung on using its Focus Band!`, 950);
       if (endured) await this.say(`${dName} toughed it out at 1 HP so you wouldn't feel sad!`, 1100);
+      // Weakness Policy (+2 Atk & +2 SpA on super-effective hit, consumed!)
+      if (typeEff >= 2 && dmg > 0 && defender.hp > 0 && defender.heldItem === "weaknessPolicy") {
+        defender.heldItem = "none";
+        defStages.atk = Math.min(6, (defStages.atk || 0) + 2);
+        defStages.spa = Math.min(6, (defStages.spa || 0) + 2);
+        await this.say(`${dName}'s Weakness Policy sharply raised its Attack and Sp. Atk!`, 900);
+      }
+      // Auto Oran / Sitrus Berry at <= 50% HP!
+      if (defender.hp > 0 && defender.hp <= Math.floor(defender.stats.maxHp / 2)) {
+        if (defender.heldItem === "oranBerry") {
+          defender.heldItem = "none";
+          defender.hp = Math.min(defender.stats.maxHp, defender.hp + 10);
+          this.renderHUD();
+          await this.say(`${dName} ate its Oran Berry and restored 10 HP!`, 700);
+        } else if (defender.heldItem === "sitrusBerry") {
+          defender.heldItem = "none";
+          defender.hp = Math.min(defender.stats.maxHp, defender.hp + Math.max(1, Math.floor(defender.stats.maxHp * 0.25)));
+          this.renderHUD();
+          await this.say(`${dName} ate its Sitrus Berry and restored HP!`, 700);
+        }
+      }
       // Beat 5 first-battle tutorial weak-enemy prompt!
       if (this.tutorialMode && !this._tutWeakShown && isPlayerAttacking && defender.hp > 0 && defender.hp / Math.max(1, defender.stats.maxHp) <= 0.55) {
         this._tutWeakShown = true;
@@ -8521,11 +9777,15 @@ window.POKE = window.POKE || {};
           this.renderHUD();
           await this.say(`${P.monDisplayName(mon)} was hurt by its burn!`, 700);
         }
+        if (mon.hp > 0 && mon.status && mon.heldItem === "lumBerry") {
+          mon.heldItem = "none"; mon.status = null; this.renderHUD();
+          await this.say(`${P.monDisplayName(mon)}'s Lum Berry cured its status!`, 650);
+        }
         if (mon.hp > 0 && mon.hp < mon.stats.maxHp && (mon.heldItem === "leftovers" || this.terrain === "grassy")) {
           const heal = Math.max(1, Math.floor(mon.stats.maxHp / 16));
           mon.hp = Math.min(mon.stats.maxHp, mon.hp + heal);
           this.renderHUD();
-          await this.say(`${P.monDisplayName(mon)} restored HP!`, 550);
+          await this.say(`${P.monDisplayName(mon)} restored HP${mon.heldItem === "leftovers" ? " with Leftovers" : ""}!`, 550);
         }
         if (mon.hp > 0 && !noIndirect && this.weather === "sand") {
           const ts = P.SPECIES[mon.species]?.types || [];
@@ -8572,12 +9832,25 @@ window.POKE = window.POKE || {};
           return;
         }
 
-        if (this.isTrainer && this.trainer.reward) {
-          this.state.money += this.trainer.reward;
-          await this.say(`You defeated ${this.trainer.title} ${this.trainer.name}! Earned $${this.trainer.reward}!`, 1200);
+        if (this.isTrainer) {
+          const prize = P.calcTrainerPrize ? P.calcTrainerPrize(this.trainer, em, this._amuletUsed) : (this.trainer.reward || 0);
+          if (prize > 0) {
+            this.state.money += prize;
+            await this.say(`You defeated ${this.trainer.title} ${this.trainer.name}! Earned $${prize}${this._amuletUsed ? " (2× Amulet/Incense!)" : ""}!`, 1200);
+          }
         }
-        const fGain = pm.heldItem === "sootheBell" ? 10 : 5;
-        pm.friendship = Math.min(255, pm.friendship + fGain);
+        if (this._payDayCoins > 0) {
+          this.state.money += this._payDayCoins;
+          await this.say(`You picked up $${this._payDayCoins} scattered by Pay Day!`, 950);
+        }
+        if (P.gainFriendship) P.gainFriendship(pm, 5, "win");
+        else pm.friendship = Math.min(255, pm.friendship + (pm.heldItem === "sootheBell" ? 10 : 5));
+        if (P.POWER_ITEM_EV && P.POWER_ITEM_EV[pm.heldItem]) {
+          if (!pm.evs) pm.evs = P.emptyEVs();
+          const stKey = P.POWER_ITEM_EV[pm.heldItem];
+          const room = Math.min(252 - pm.evs[stKey], 510 - P.evTotal(pm.evs));
+          if (room > 0) { pm.evs[stKey] += Math.min(room, 8); P.recalcMonStats(pm); }
+        }
         if (P.rollPokerus && P.rollPokerus(this.state.party)) {
           await this.say("Your Pokémon contracted Pokérus! It now gains DOUBLE EVs!", 1200);
         }
@@ -8593,6 +9866,7 @@ window.POKE = window.POKE || {};
       }
 
       if (pm.hp <= 0) {
+        if (P.gainFriendship) P.gainFriendship(pm, -1, "faint");
         if (P.Audio) { P.Audio.playCry(pm.species, 0.72); P.Audio.sfx("faint"); }
         if (P.Battle3D && P.Battle3D.running) P.Battle3D.playFaint("player");
         this.els().playerImg.classList.add("faint-drop");
@@ -8631,8 +9905,8 @@ window.POKE = window.POKE || {};
         if (P.recalcMonStats) P.recalcMonStats(pm);
         else pm.stats = P.calcStats(pm.species, pm.level);
         pm.hp = Math.min(pm.stats.maxHp, pm.hp + Math.max(0, pm.stats.maxHp - oldMax));
-        const fGain = pm.heldItem === "sootheBell" ? 12 : 6;
-        pm.friendship = Math.min(255, pm.friendship + fGain);
+        if (P.gainFriendship) P.gainFriendship(pm, 5, "levelup");
+        else pm.friendship = Math.min(255, pm.friendship + (pm.heldItem === "sootheBell" ? 12 : 6));
         if (P.Audio) P.Audio.sfx("levelup");
         this.renderHUD();
         await this.say(`${P.monDisplayName(pm)} grew to Lv.${pm.level}!`, 950);
@@ -8856,6 +10130,7 @@ window.POKE = window.POKE || {};
           }
           delete m._tera;
           delete m._sashUsed;
+          delete m._choiceLocked;
         });
       }
       if (P.Battle3D) P.Battle3D.stop();
@@ -9274,27 +10549,14 @@ window.POKE = window.POKE || {};
         return Promise.resolve();
       }]);
 
-      // 4. Preload starter, Acceptance Test (Rowlet 722 & Cyndaquil 155), & Route 1 3D GLB models!
-      const warmSpecies = ["bulbasaur","charmander","squirtle","cyndaquil","rowlet","chespin","fennekin","froakie","pikachu","eevee","pidgey","starly","bidoof","sentret","hoppip","fletchling","wooloo","chansey","solgaleo","lunala"];
+      // 4. Part A Preload Discipline: check local assets + Cache Storage ("veyra-models-v1") + warm ONLY starting-map needs!
+      if (P.AssetQueue && P.AssetQueue.initCacheAndCheckLocal) {
+        tasks.push(["Preparing local assets & device model cache (veyra-models-v1)...", () => P.AssetQueue.initCacheAndCheckLocal()]);
+      }
+      const warmSpecies = ["squirtle","pidgey"]; // Minimal starting-party / Route 1 discipline (max 4 concurrent via AssetQueue!)
       if (P.preloadPokemonModels) {
-        tasks.push(["Preloading starter & Route 1 3D .glb models...", () => P.preloadPokemonModels(warmSpecies, { timeoutMs: 8000 })]);
+        tasks.push(["Preloading imminent battle 3D models (polite queue, max 4)...", () => P.preloadPokemonModels(warmSpecies, { timeoutMs: 8000 })]);
       }
-      if (P.testDracoDecoder) {
-        tasks.push(["Testing Draco 3D decoder (Bulbasaur/Cyndaquil/Rowlet)...", () => P.testDracoDecoder()]);
-      }
-      warmSpecies.forEach((spId) => {
-        tasks.push([`Preloading ${P.SPECIES[spId]?.name || spId}...`, () => new Promise((res) => {
-          const sp = P.SPECIES[spId];
-          if (!sp) return res();
-          if (typeof Image !== "undefined" && P.SPRITE_ART) {
-            const img = new Image();
-            const t = setTimeout(() => { failed.push(sp.name); res(); }, 1800);
-            img.onload = () => { clearTimeout(t); res(); };
-            img.onerror = () => { clearTimeout(t); res(); };
-            img.src = P.SPRITE_ART(sp.dex);
-          } else res();
-        })]);
-      });
 
       // 5. Optional live PokeAPI type/species hydration (capped timeout so offline always completes!)
       tasks.push(["Checking PokéAPI live data cache...", async () => {
@@ -9702,17 +10964,21 @@ window.POKE = window.POKE || {};
       if (!this.state.party.length) return;
       if (Math.random() > 0.14) return;
       const openingPatch = routeId === "route1" && P.World.player.y < 10;
+      const tod = P.getTimePeriod ? P.getTimePeriod() : "day";
+      const areaW = P.AREA_WEATHER ? (P.AREA_WEATHER[routeId] || "none") : "none";
       const pick = P.rollRouteEncounter
-        ? P.rollRouteEncounter(routeId, { openingPatch })
+        ? P.rollRouteEncounter(routeId, { openingPatch, time: tod, weather: areaW })
         : { species: "pidgey", level: 3 };
-      // Pass wild:true so wild Pokémon obey regular-ability + Synchronize overworld influence rules!
       const wild = P.makeMon(pick.species, pick.level, { wild: true });
       const curMap = P.World.getMap();
       P.Battle.start({
         gameState: this.state,
         enemyTeam: [wild],
+        mapId: routeId,
+        weather: areaW,
         biome: curMap ? curMap.biome : "hearth",
         isCave: !!(curMap && curMap.biome === "cave"),
+        isNight: tod === "night",
         onFinish: (res) => {
           if (res === "lose") this.handleBlackout();
           this.updateHUD();
@@ -9900,6 +11166,27 @@ window.POKE = window.POKE || {};
         return;
       }
       if (npc.isShop) { this.openShopModal(); return; }
+      if (npc.isFriendshipChecker) {
+        const lead = this.state.party[0];
+        if (!lead) { this.showDialogue(npc.name, ["Bring a Pokémon with you and I'll check your bond!"]); return; }
+        const msg = P.friendshipBand ? P.friendshipBand(lead.friendship) : `Bond: ${lead.friendship}/255`;
+        this.showDialogue(npc.name, [`Let's look at ${P.monDisplayName(lead)}...`, `${msg} (${lead.friendship}/255)`]);
+        return;
+      }
+      if (npc.isDayCare) { this.openDayCareModal(); return; }
+      if (npc.isNameRater) {
+        const lead = this.state.party[0];
+        if (!lead) { this.showDialogue(npc.name, ["No Pokémon to evaluate yet!"]); return; }
+        if (lead.ot && lead.ot !== (this.state.playerName || "Player") && lead.ot !== "Player") {
+          this.showDialogue(npc.name, [`That ${P.monDisplayName(lead)} was traded from ${lead.ot}! I can't rename a traded Pokémon.`]);
+          return;
+        }
+        this.openNameRaterModal(lead);
+        return;
+      }
+      if (npc.isMoveDeleter) { this.openMoveDeleterModal(); return; }
+      if (npc.isBattleInstituteTools) { this.openInstituteModal(); return; }
+      if (npc.tradeId && P.NPC_TRADES) { this.handleNpcTrade(npc.tradeId); return; }
       if (npc.gymDef) { this.challengeGym(npc.gymDef); return; }
       if (npc.e4Def) { this.challengeE4(npc.e4Def); return; }
       if (npc.isChampion) { this.challengeChampion(); return; }
@@ -10102,8 +11389,19 @@ window.POKE = window.POKE || {};
         const ping = P.World.findNearestHiddenItem(this.state.pickedItems);
         if (!ping) this.toast("Dowsing Machine: No hidden items on this map.");
         else this.toast(`Dowsing: Hidden item ${ping.dist} tile(s) ${ping.dir}!`);
-      } else if (id === "oldRod") {
-        this.toast("Old Rod: Cast your line at water tiles along Route 5, Route 6, or Brindle Lake!");
+      } else if (id === "oldRod" || id === "goodRod" || id === "superRod") {
+        const m = P.World.getMap();
+        const tbl = (P.FISHING_TABLES && P.FISHING_TABLES[id] && (P.FISHING_TABLES[id][m.id] || P.FISHING_TABLES[id].default)) || [["magikarp", 100]];
+        const sum = tbl.reduce((a, b) => a + b[1], 0);
+        let r = Math.random() * sum, pick = tbl[0][0];
+        for (const [sp, w] of tbl) { r -= w; if (r <= 0) { pick = sp; break; } }
+        const lv = id === "superRod" ? 30 : id === "goodRod" ? 15 : 5;
+        if (!P.SPECIES[pick]) { this.toast(`${P.ITEMS[id].name}: Nothing bit here.`); return; }
+        const wild = P.makeMon(pick, lv, { wild: true });
+        P.Battle.start({
+          gameState: this.state, enemyTeam: [wild], mapId: m.id, biome: "coast", isWater: true, isFishing: true,
+          onFinish: (res) => { if (res === "lose") this.handleBlackout(); this.updateHUD(); }
+        });
       }
     },
 
@@ -10209,29 +11507,32 @@ window.POKE = window.POKE || {};
       const sel = Math.max(0, Math.min(this.state.party.length - 1, selectedIdx));
       const cur = this.state.party[sel];
       const curSp = P.SPECIES[cur.species];
-      const ballSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2.2" style="flex-shrink:0"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M3 12a9 9 0 0 1 18 0" fill="#ef4444"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>`;
+      const ballSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2.2" style="flex-shrink:0"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M3 12a9 9 0 0 1 18 0" fill="${(P.BALL_COLORS && P.BALL_COLORS[cur.ball]) || "#ef4444"}"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>`;
       const hpBarCol = (pct) => (pct > 50 ? "#22c55e" : pct > 20 ? "#f59e0b" : "#ef4444");
       const cardHtml = (m, idx) => {
         const sp = P.SPECIES[m.species];
         const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.stats.maxHp)) * 100));
         const stTag = m.hp <= 0 ? `<span class="status-tag">FAINTED</span>` : m.status ? `<span class="status-tag">${m.status.toUpperCase()}</span>` : "";
+        const pkTag = m.pokerus ? (m.pokerusState === "cured" ? ` <span title="Cured Pokérus" style="color:#ec4899;font-weight:900;">•</span>` : ` <span class="badge-chip" style="background:#db2777;color:#fff;">PKRS</span>`) : "";
         const heldLabel = m.heldItem && m.heldItem !== "none" && P.HELD_ITEMS && P.HELD_ITEMS[m.heldItem] ? ` | Held: ${P.HELD_ITEMS[m.heldItem].name}` : "";
         return `<div class="party-card ${idx === sel ? "active" : ""}" data-psel="${idx}">
           <div style="display:flex;align-items:center;gap:6px;">
             ${ballSvg}
             <img class="mini-sprite" style="width:42px;height:42px;" src="${P.SPRITE_ART(sp.dex)}" onerror="this.style.visibility='hidden'" alt="${sp.name}"/>
             <div style="flex:1;min-width:0;">
-              <div style="font-weight:900;font-size:12px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${P.monDisplayName(m)} ${m.shiny ? '<span class="badge-chip" style="background:#f59e0b;color:#0f172a;">SHINY</span>' : ""}${stTag}</div>
-              <div style="font-size:11px;color:#475569;font-weight:700;">Lv.${m.level} ${m.gender && m.gender !== "—" ? `(${m.gender})` : ""}${idx === 0 ? " • LEAD" : ""}</div>
+              <div style="font-weight:900;font-size:12px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.isEgg ? "Pokémon Egg" : P.monDisplayName(m)}${P.shinyStarHtml ? P.shinyStarHtml(m) : ""}${pkTag}${stTag}</div>
+              <div style="font-size:11px;color:#475569;font-weight:700;">${m.isEgg ? "Egg" : `Lv.${m.level} ${m.gender && m.gender !== "—" ? (m.gender === "M" ? "♂" : "♀") : ""}`}${idx === 0 ? " • LEAD" : ""}</div>
             </div>
           </div>
           <div class="hp-track" style="height:7px;margin:4px 0 2px;"><div class="hp-fill" style="width:${pct}%;background:${hpBarCol(pct)};"></div></div>
-          <div style="font-size:10px;color:#334155;font-weight:800;">HP ${m.hp}/${m.stats.maxHp}${heldLabel}</div>
+          <div style="font-size:10px;color:#334155;font-weight:800;">${m.isEgg ? (P.eggStatusText ? P.eggStatusText(m) : "Warm Egg") : `HP ${m.hp}/${m.stats.maxHp}${heldLabel}`}</div>
         </div>`;
       };
       const leftCards = this.state.party.filter((_, i) => i % 2 === 0).map((m, k) => cardHtml(m, k * 2)).join("");
       const rightCards = this.state.party.filter((_, i) => i % 2 === 1).map((m, k) => cardHtml(m, k * 2 + 1)).join("");
       const typeBadges = (curSp.types || []).map((t) => `<span class="type-pill" style="background:${P.TYPE_COLORS[t] || "#64748b"}">${t}</span>`).join(" ");
+      const measH = (((curSp.height || 8) / 10) * (cur.sizeScale || 1)).toFixed(2);
+      const measW = (((P.getWeightKg ? P.getWeightKg(cur.species) : 20)) * (cur.sizeScale || 1)).toFixed(1);
       body.innerHTML = `<div class="party-shell">
         <svg viewBox="0 0 100 100" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:220px;height:220px;opacity:0.14;pointer-events:none;" fill="none" stroke="#ffffff" stroke-width="6">
           <circle cx="50" cy="50" r="42"/><path d="M8 50h84"/><circle cx="50" cy="50" r="14"/>
@@ -10240,13 +11541,18 @@ window.POKE = window.POKE || {};
         <div class="party-center">
           <div id="party3dViewer" style="width:152px;height:152px;"></div>
           <div style="background:rgba(255,255,255,0.95);border-radius:12px;padding:7px 12px;width:100%;">
-            <div style="font-weight:900;font-size:15px;color:#0f172a;">${P.monDisplayName(cur)}</div>
+            <div style="font-weight:900;font-size:15px;color:#0f172a;">${cur.isEgg ? "Pokémon Egg" : P.monDisplayName(cur)}${P.shinyStarHtml ? P.shinyStarHtml(cur) : ""}</div>
+            ${cur.isEgg ? `<div style="font-size:11px;color:#334155;">${P.eggStatusText ? P.eggStatusText(cur) : ""}</div>` : `
             <div style="margin:4px 0;">${typeBadges}</div>
-            <div style="font-size:11px;color:#334155;font-weight:700;">Lv.${cur.level} | ${cur.nature} | ${cur.ability}</div>
+            <div style="font-size:11px;color:#334155;font-weight:700;">Lv.${cur.level} | ${cur.gender && cur.gender !== "—" ? (cur.gender === "M" ? "♂" : "♀") : "Genderless"} | ${cur.nature}${cur.mintNature ? ` (Mint: ${cur.mintNature})` : ""} | ${cur.ability}</div>
             <div style="font-size:10px;color:#0f766e;font-weight:700;margin-top:2px;">${P.getAbilityDesc ? P.getAbilityDesc(cur.ability) : ""}</div>
-            <div style="font-size:10px;color:#64748b;font-weight:700;margin-top:2px;">Bond: ${cur.friendship} | ${cur.heldItem && cur.heldItem !== "none" && P.HELD_ITEMS && P.HELD_ITEMS[cur.heldItem] ? P.HELD_ITEMS[cur.heldItem].name : "No Item"}</div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;margin-top:2px;">Bond: ${cur.friendship} | Ball: ${(P.ITEMS[cur.ball || "pokeball"] || {}).name || "Poké Ball"} | Size: ${cur.sizeMark || "M"} (${measH}m, ${measW}kg)</div>
+            <div style="font-size:10px;color:#334155;font-weight:700;margin-top:2px;">Held: ${cur.heldItem && cur.heldItem !== "none" && P.HELD_ITEMS && P.HELD_ITEMS[cur.heldItem] ? P.HELD_ITEMS[cur.heldItem].name : "None"}</div>`}
           </div>
-          ${sel > 0 ? `<button class="btn-sm" id="btnPartyLead">Set as Lead</button>` : `<span class="badge-chip">CURRENT LEAD</span>`}
+          <div class="btn-row" style="justify-content:center;flex-wrap:wrap;margin-top:4px;">
+            ${sel > 0 ? `<button class="btn-sm" id="btnPartyLead">Set as Lead</button>` : `<span class="badge-chip">CURRENT LEAD</span>`}
+            ${!cur.isEgg ? `<button class="btn-sm" id="btnPartyHeld">Held Item</button><button class="btn-sm" id="btnMoveRemind">Move Reminder</button>` : ""}
+          </div>
         </div>
         <div class="party-col">${rightCards}</div>
       </div>
@@ -10263,6 +11569,10 @@ window.POKE = window.POKE || {};
           this.openPartyModal(0);
         });
       }
+      const heldBtn = $("btnPartyHeld");
+      if (heldBtn) heldBtn.addEventListener("click", () => this.openHeldItemPicker(sel));
+      const mrBtn = $("btnMoveRemind");
+      if (mrBtn) mrBtn.addEventListener("click", () => this.openMoveReminderModal(sel));
       $("genericModal").classList.add("open");
       if (P.ModelViewer3D) P.ModelViewer3D.mount("party3dViewer", cur.species, { shiny: !!cur.shiny, size: 152 });
     },
@@ -10397,12 +11707,123 @@ window.POKE = window.POKE || {};
       const bCnt = this.state.badges.length;
       const items = Object.keys(P.ITEMS).filter((k) => P.ITEMS[k].price > 0 && (P.ITEMS[k].badgeReq || 0) <= bCnt);
       $("genericModalTitle").textContent = `Poké Mart (Money: $${this.state.money})`;
-      $("genericModalBody").innerHTML = items.map((id) => `<div class="list-card"><div style="display:flex;align-items:center;gap:10px;"><img class="item-icon" src="${P.ITEM_ICON(id)}" onerror="this.style.visibility='hidden'" alt="${P.ITEMS[id].name}"/><div><strong>${P.ITEMS[id].name}</strong><div class="sub">${P.ITEMS[id].desc}</div></div></div><button class="btn-sm" data-buy="${id}">Buy $${P.ITEMS[id].price}</button></div>`).join("");
+      $("genericModalBody").innerHTML = items.map((id) => `<div class="list-card"><div style="display:flex;align-items:center;gap:10px;"><img class="item-icon" src="${P.ITEM_ICON(id)}" onerror="this.style.visibility='hidden'" alt="${P.ITEMS[id].name}"/><div><strong>${P.ITEMS[id].name}</strong><div class="sub">${P.ITEMS[id].desc}</div></div></div><div class="btn-row"><button class="btn-sm" data-buy="${id}" data-qty="1">x1 $${P.ITEMS[id].price}</button>${P.ITEMS[id].type === "ball" ? `<button class="btn-sm" data-buy="${id}" data-qty="10">x10 $${P.ITEMS[id].price * 10}</button>` : ""}</div></div>`).join("");
       $("genericModalBody").querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
-        const id = b.getAttribute("data-buy"), pr = P.ITEMS[id].price;
+        const id = b.getAttribute("data-buy"), qty = Number(b.getAttribute("data-qty") || 1), pr = P.ITEMS[id].price * qty;
         if (this.state.money < pr) { this.toast("Not enough money!"); return; }
-        this.state.money -= pr; this.addItem(id, 1); this.updateHUD(); this.openShopModal();
+        this.state.money -= pr; this.addItem(id, qty);
+        // Part B Section 5: Traditional bonus Premier Ball when buying 10+ balls at once!
+        if (P.ITEMS[id].type === "ball" && qty >= 10) {
+          this.addItem("premierball", 1);
+          this.toast("Bonus: Received a free Premier Ball!");
+        }
+        this.updateHUD(); this.openShopModal();
       }));
+      $("genericModal").classList.add("open");
+    },
+
+    // Part B Sections 3, 4, 6, 9, 10 Service Modals
+    openHeldItemPicker(partyIdx) {
+      const mon = this.state.party[partyIdx];
+      if (!mon) return;
+      $("genericModalTitle").textContent = `Held Item — ${P.monDisplayName(mon)}`;
+      const opts = Object.keys(this.state.bag).filter((k) => this.state.bag[k] > 0 && P.HELD_ITEMS && P.HELD_ITEMS[k]);
+      $("genericModalBody").innerHTML = `${mon.heldItem && mon.heldItem !== "none" ? `<button class="btn-sm" id="btnTakeHeld">Take ${(P.HELD_ITEMS[mon.heldItem] || {}).name || mon.heldItem}</button>` : ""}`
+        + (opts.map((id) => `<div class="list-card"><div><strong>${P.HELD_ITEMS[id].name}</strong><div class="sub">${P.HELD_ITEMS[id].desc}</div></div><button class="btn-sm" data-giveheld="${id}">Give (x${this.state.bag[id]})</button></div>`).join("") || `<p class="sub">No equippable held items in Bag.</p>`)
+        + `<button class="btn-sm" onclick="POKE.Game.openPartyModal(${partyIdx})">Back</button>`;
+      const take = $("btnTakeHeld");
+      if (take) take.addEventListener("click", () => { this.addItem(mon.heldItem, 1); mon.heldItem = "none"; this.openPartyModal(partyIdx); });
+      $("genericModalBody").querySelectorAll("[data-giveheld]").forEach((b) => b.addEventListener("click", () => {
+        const id = b.getAttribute("data-giveheld");
+        if (mon.heldItem && mon.heldItem !== "none") this.addItem(mon.heldItem, 1);
+        this.state.bag[id]--; mon.heldItem = id; this.openPartyModal(partyIdx);
+      }));
+      $("genericModal").classList.add("open");
+    },
+
+    openMoveReminderModal(partyIdx) {
+      const mon = this.state.party[partyIdx], sp = mon && P.SPECIES[mon.species];
+      if (!mon || !sp) return;
+      $("genericModalTitle").textContent = `Move Reminder (Free) — ${P.monDisplayName(mon)}`;
+      const learnable = (sp.learnset || []).filter(([lv, m]) => lv <= mon.level && P.MOVES[m] && !mon.moves.some((x) => x.id === m));
+      $("genericModalBody").innerHTML = (learnable.map(([, m]) => {
+        const md = P.MOVES[m];
+        return `<div class="list-card"><div><strong>${md.name}</strong><div class="sub">${md.type} • Pow ${md.power} • PP ${md.pp}</div></div><button class="btn-sm" data-rem="${m}">Remember</button></div>`;
+      }).join("") || `<p class="sub">No forgotten level-up moves to relearn.</p>`) + `<button class="btn-sm" onclick="POKE.Game.openPartyModal(${partyIdx})">Back</button>`;
+      $("genericModalBody").querySelectorAll("[data-rem]").forEach((b) => b.addEventListener("click", () => {
+        const m = b.getAttribute("data-rem"), md = P.MOVES[m];
+        if (mon.moves.length < 4) mon.moves.push({ id: m, pp: md.pp, maxPp: md.pp });
+        else mon.moves[3] = { id: m, pp: md.pp, maxPp: md.pp };
+        this.toast(`${P.monDisplayName(mon)} remembered ${md.name}!`); this.openPartyModal(partyIdx);
+      }));
+      $("genericModal").classList.add("open");
+    },
+
+    openMoveDeleterModal() {
+      const mon = this.state.party[0];
+      if (!mon) return;
+      $("genericModalTitle").textContent = `Move Deleter — ${P.monDisplayName(mon)}`;
+      $("genericModalBody").innerHTML = mon.moves.map((mv, i) => `<div class="list-card"><strong>${(P.MOVES[mv.id] || {}).name || mv.id}</strong><button class="btn-sm" data-delmv="${i}" ${mon.moves.length <= 1 ? "disabled" : ""}>Forget</button></div>`).join("");
+      $("genericModalBody").querySelectorAll("[data-delmv]").forEach((b) => b.addEventListener("click", () => {
+        mon.moves.splice(Number(b.getAttribute("data-delmv")), 1);
+        this.toast("Move forgotten!"); this.closeModals();
+      }));
+      $("genericModal").classList.add("open");
+    },
+
+    openNameRaterModal(mon) {
+      $("genericModalTitle").textContent = "Name Rater";
+      $("genericModalBody").innerHTML = `<input id="nrInput" class="inp-sm" maxlength="12" value="${mon.nickname || P.SPECIES[mon.species].name}"/><button class="btn-sm" id="btnNrSave">Rename</button>`;
+      $("btnNrSave").addEventListener("click", () => { mon.nickname = ($("nrInput").value || "").trim().slice(0, 12) || null; this.closeModals(); this.toast("Nickname updated!"); });
+      $("genericModal").classList.add("open");
+    },
+
+    openDayCareModal() {
+      this.state.dayCare = this.state.dayCare || [];
+      $("genericModalTitle").textContent = "Bellwether Day Care";
+      const cur = this.state.dayCare.map((m, i) => `<div class="list-card"><strong>${P.monDisplayName(m)} (${m.gender})</strong><button class="btn-sm" data-dcret="${i}">Take Back</button></div>`).join("") || `<p class="sub">No Pokémon left here yet.</p>`;
+      const canBreed = this.state.dayCare.length === 2 && P.calcEggChance && P.calcEggChance(this.state.dayCare[0], this.state.dayCare[1]) > 0;
+      $("genericModalBody").innerHTML = cur
+        + `<div class="btn-row">${this.state.dayCare.length < 2 && this.state.party.length > 1 ? `<button class="btn-sm" id="btnDcDep">Leave Lead</button>` : ""}${canBreed && this.state.party.length < 6 ? `<button class="btn-sm" id="btnDcEgg">Collect Egg</button>` : ""}</div>`
+        + (this.state.dayCare.length === 2 ? `<p class="sub">Compatibility chance: ${P.calcEggChance(this.state.dayCare[0], this.state.dayCare[1])}% per 256 steps.</p>` : "");
+      const dep = $("btnDcDep");
+      if (dep) dep.addEventListener("click", () => { this.state.dayCare.push(this.state.party.shift()); this.openDayCareModal(); });
+      const eggBtn = $("btnDcEgg");
+      if (eggBtn) eggBtn.addEventListener("click", () => {
+        const egg = P.produceEgg(this.state.dayCare[0], this.state.dayCare[1], "en");
+        if (egg) { this.state.party.push(egg); this.toast("Received a Pokémon Egg!"); this.closeModals(); }
+      });
+      $("genericModalBody").querySelectorAll("[data-dcret]").forEach((b) => b.addEventListener("click", () => {
+        if (this.state.party.length >= 6) { this.toast("Party full!"); return; }
+        this.state.party.push(this.state.dayCare.splice(Number(b.getAttribute("data-dcret")), 1)[0]); this.openDayCareModal();
+      }));
+      $("genericModal").classList.add("open");
+    },
+
+    handleNpcTrade(tradeId) {
+      const tr = (P.NPC_TRADES || []).find((t) => t.id === tradeId);
+      if (!tr) return;
+      const idx = this.state.party.findIndex((m) => m.species === tr.wants);
+      if (idx === -1) { this.showDialogue(tr.npc, [`If you catch a ${P.SPECIES[tr.wants].name}, I'd love to trade my ${P.SPECIES[tr.gives].name} (${tr.nickname}) for it!`]); return; }
+      const given = P.makeMon(tr.gives, tr.level, { nickname: tr.nickname, ot: tr.ot, heldItem: tr.heldItem, originLang: tr.originLang });
+      this.state.party[idx] = given;
+      this.showDialogue(tr.npc, [`Thanks! Take good care of ${tr.nickname}! (Origin: ${tr.originLang.toUpperCase()})`]);
+      this.updateHUD();
+    },
+
+    openInstituteModal() {
+      const lead = this.state.party[0];
+      if (!lead) return;
+      const unlocked = !!(this.state.flags && this.state.flags.champion);
+      $("genericModalTitle").textContent = "Battle Institute — IV Judge & Training";
+      const ivLines = ["hp","atk","def","spa","spd","spe"].map((k) => `${k.toUpperCase()}: ${P.judgeIVPhrase ? P.judgeIVPhrase(lead.ivs[k], !!(lead.hyperTrained && lead.hyperTrained[k])) : lead.ivs[k]}`).join(" | ");
+      $("genericModalBody").innerHTML = `<p class="sub"><strong>Lead:</strong> ${P.monDisplayName(lead)} Lv.${lead.level}</p>`
+        + (unlocked ? `<p class="sub">${ivLines}</p>` : `<p class="sub">IV Judge unlocks after clearing the League Champion.</p>`)
+        + `<div class="btn-row"><button class="btn-sm" id="btnHtGold" ${lead.level < 100 || !(this.state.bag.goldBottleCap > 0) ? "disabled" : ""}>Hyper Train All (Gold Cap)</button><button class="btn-sm" id="btnUseMint" ${!(this.state.bag.adamantMint > 0) ? "disabled" : ""}>Adamant Mint</button></div>`;
+      const ht = $("btnHtGold");
+      if (ht) ht.addEventListener("click", () => { P.applyHyperTraining(lead, null, true); this.state.bag.goldBottleCap--; this.toast("All 6 IVs Hyper Trained!"); this.openInstituteModal(); });
+      const mt = $("btnUseMint");
+      if (mt) mt.addEventListener("click", () => { P.applyMint(lead, "Adamant"); this.state.bag.adamantMint--; this.toast("Effective nature changed to Adamant!"); this.openInstituteModal(); });
       $("genericModal").classList.add("open");
     },
 
