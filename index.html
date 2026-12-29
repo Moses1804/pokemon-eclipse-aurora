@@ -416,9 +416,9 @@ html, body {
   #minimapCanvas { width: 88px; height: 88px; }
 }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -3879,25 +3879,36 @@ window.POKE = window.POKE || {};
   };
 
   // =========================================================================
-  // SECTION 6B — V16 REAL POKEMON-3D-API GLB LOADER + PROCEDURAL ANIMATION
-  // Documented URL Pattern:
-  //   https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/{category}/{filename}.glb
-  // Categories: regular, shiny, mega, megaShiny, gmax, alolan, hisuian, galar
-  // Narrow Fallback: Animated PokeAPI sprite ONLY when species/form has NO GLB.
-  // Tracks every fallback in P.MISSING_3D_MODELS. NEVER substitutes another species!
+  // SECTION 6B — V19 REAL POKEMON-3D-API GLB LOADER + LOGGED CHAIN + 2D REVERT
+  // Verified Live URL Pattern (HTTP 200 confirmed Dec 29, 2026):
+  //   https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/{dexId}.glb
+  // Other real repo folders verified from GitHub API:
+  //   alolan, fusion, fusionShiny, galar, gmax, hisuian, mega, megaShiny,
+  //   multiShinyForm, multiform, origin, primal, regular, shadow, shiny, sx, sy, sza, unique, x, y, za
+  // Chain: (1) Real 3D .glb -> (2) Animated PokeAPI sprite (back for player) -> (3) Static PokeAPI sprite.
+  // Never an empty box: shows a Poké Ball entrance placeholder while resolving!
   // =========================================================================
   const MODEL_BASE = "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt";
-  const DRACO_DECODER_PATH = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/";
+  const DRACO_DECODER_PATH = "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/";
 
-  P.MODEL_URL_PATTERN = `${MODEL_BASE}/{category}/{filename}.glb`;
-  P.MISSING_3D_MODELS = new Set();
-  P.getMissing3DModels = () => Array.from(P.MISSING_3D_MODELS);
+  // V19 PART 6: SINGLE PRESENTATION SWITCH ("3d" active | flip to "2d" ONLY on owner's "revert"!)
+  P.PRESENTATION_MODE = "3d";
+  P.DRACO_DECODER_PATH = DRACO_DECODER_PATH;
+  P.MODEL_URL_PATTERN = `${MODEL_BASE}/regular/{dexId}.glb`;
+  P.MODEL_LOAD_LOG = [];
+  P.DRACO_TEST_RESULTS = null;
+  P.MISSING_3D_MODELS = new Map(); // key -> { species, url, status, error, isDecoderError }
+  P.CHAIN_AUDIT = {};              // species -> { step, mode, url, status, reason }
+  P._pinnedSpecies = new Set(["bulbasaur","charmander","squirtle","cyndaquil","rowlet","chespin","fennekin","froakie","pidgey","pikachu","eevee","starly","bidoof","sentret","hoppip","fletchling","wooloo","chansey","solgaleo","lunala"]);
 
-  // Alternate / regional form filename mappings
+  // Extended console check requested by V19 Part 2!
+  P.getMissing3DModels = () => Array.from(P.MISSING_3D_MODELS.values());
+
+  // Verified form mappings matching actual Pokemon-3D-api/assets folders
   const FORM_FILE_MAP = {
-    "rotom-wash":     { category: "regular", file: "rotom-wash" },
-    "indeedee-f":     { category: "regular", file: "876-F" },
-    "paldean-wooper": { category: "paldean", file: "194" }
+    "indeedee-f":     { category: "regular",   file: "876" }, // regular/876-F.glb is 404; regular/876.glb is HTTP 200
+    "rotom-wash":     { category: "multiform", file: "RotomWash" }, // checked honestly; logs 404 if absent
+    "paldean-wooper": { category: "paldean",   file: "194" }        // no paldean/ folder exists in repo; logs 404 honestly
   };
 
   // Real PokeAPI heights in decimeters (0.1m units) so Joltik is tiny and Wailord towers!
@@ -3909,15 +3920,14 @@ window.POKE = window.POKE || {};
     sprigatito: 4, fuecoco: 4, quaxly: 5,
     joltik: 1, cutiefly: 1, pidgey: 3, starly: 3, fletchling: 3, pikachu: 4, bidoof: 5,
     wooloo: 6, chansey: 11, charizard: 17, machamp: 16, onix: 88, snorlax: 21,
-    gyarados: 65, garchomp: 19, dragonite: 22, milotic: 62, alolanexeggutor: 109,
+    gyarados: 65, garchomp: 19, dragonite: 22, milotic: 62, eevee: 3,
     solgaleo: 34, lunala: 40, necrozma: 24, dondozo: 120, wailord: 145
   };
 
-  // Body-type motion classification for procedural animation diversity (Fix 13!)
-  const FLYERS = new Set(["pidgey","pidgeotto","pidgeot","starly","staravia","staraptor","fletchling","fletchinder","talonflame","hoothoot","hoppip","skiploom","jumpluff","zubat","golbat","crobat","wingull","pelipper","combee","cutiefly","ribombee","lunala","rotom","rotom-wash","noibat","noivern","emolga","altaria","skarmory","corviknight","dragonite","charizard","hydreigon","drakloak","dragapult","chandelure","misdreavus","mismagius","murkrow","honchkrow","haunter","gengar","magnemite","magneton","magnezone","bronzor","bronzong","klink","klang","beldum","metang","dreepy"]);
+  const FLYERS = new Set(["pidgey","pidgeotto","pidgeot","starly","staravia","staraptor","fletchling","fletchinder","talonflame","hoothoot","hoppip","skiploom","jumpluff","zubat","golbat","crobat","wingull","pelipper","combee","cutiefly","ribombee","lunala","rotom","rotom-wash","noibat","noivern","emolga","altaria","skarmory","corviknight","dragonite","charizard","hydreigon","drakloak","dragapult","chandelure","misdreavus","mismagius","murkrow","honchkrow","haunter","gengar","magnemite","magneton","magnezone","bronzor","bronzong","klink","klang","beldum","metang","dreepy","rowlet"]);
   const HOPPERS = new Set(["scorbunny","raboot","cinderace","froakie","frogadier","greninja","sprigatito","chespin","torchic","grookey","bunnelby","nymble","surskit","shroomish","skwovet","wooloo","bounsweet","cherubi","marill","azumarill"]);
   const HEAVY = new Set(["snorlax","wailord","dondozo","hippowdon","gastrodon","torterra","mamoswine","aggron","onix","steelix","baxcalibur","metagross","tyranitar","conkeldurr","solgaleo","necrozma","avalugg","cetitan","copperajah","coalossal"]);
-  const SMALL_QUICK = new Set(["joltik","cutiefly","pidgey","starly","fletchling","pikachu","rowlet","eevee","bidoof","sentret","budew","smoliv","ralts","morelull","pichu","riolu","applin","skwovet","tynamo"]);
+  const SMALL_QUICK = new Set(["joltik","cutiefly","pidgey","starly","fletchling","pikachu","rowlet","eevee","bidoof","sentret","budew","smoliv","ralts","morelull","pichu","riolu","applin","skwovet","tynamo","cyndaquil"]);
 
   P.getBodyType = function (speciesId) {
     if (FLYERS.has(speciesId)) return "flyer";
@@ -3931,118 +3941,199 @@ window.POKE = window.POKE || {};
     const o = (typeof opts === "boolean") ? { shiny: opts } : (opts || {});
     const sp = P.SPECIES && P.SPECIES[speciesId];
     if (!sp) return [];
-    const urls = [];
-    // Mega Evolution form (mega / megaShiny)
+    // Verified Mega X/Y folders (x/, y/, sx/, sy/) + single Megas (mega/, megaShiny/)!
     if (o.mega) {
-      const cat = o.shiny ? "megaShiny" : "mega";
-      const sfx = o.megaSuffix ? `-${o.megaSuffix}` : "";
-      urls.push(`${MODEL_BASE}/${cat}/${sp.dex}${sfx}.glb`);
-      if (o.shiny) urls.push(`${MODEL_BASE}/mega/${sp.dex}${sfx}.glb`);
-      return urls;
+      if (o.megaSuffix === "X") return [`${MODEL_BASE}/${o.shiny ? "sx" : "x"}/${sp.dex}.glb`];
+      if (o.megaSuffix === "Y") return [`${MODEL_BASE}/${o.shiny ? "sy" : "y"}/${sp.dex}.glb`];
+      return [`${MODEL_BASE}/${o.shiny ? "megaShiny" : "mega"}/${sp.dex}.glb`];
     }
-    // Gigantamax form
-    if (o.gmax) {
-      urls.push(`${MODEL_BASE}/gmax/${sp.dex}.glb`);
-      return urls;
-    }
-    // Regional / alternate mapped form
+    if (o.gmax) return [`${MODEL_BASE}/gmax/${sp.dex}.glb`];
     if (FORM_FILE_MAP[speciesId]) {
       const f = FORM_FILE_MAP[speciesId];
-      urls.push(`${MODEL_BASE}/${o.shiny ? "shiny" : f.category}/${f.file}.glb`);
-      if (f.category !== "regular") urls.push(`${MODEL_BASE}/regular/${speciesId}.glb`);
-      return urls;
+      return [`${MODEL_BASE}/${o.shiny ? "shiny" : f.category}/${f.file}.glb`];
     }
-    // Standard regular / shiny form
-    urls.push(`${MODEL_BASE}/${o.shiny ? "shiny" : "regular"}/${sp.dex}.glb`);
-    if (o.shiny) urls.push(`${MODEL_BASE}/regular/${sp.dex}.glb`);
-    return urls;
+    if (o.shiny) return [`${MODEL_BASE}/shiny/${sp.dex}.glb`, `${MODEL_BASE}/regular/${sp.dex}.glb`];
+    return [`${MODEL_BASE}/regular/${sp.dex}.glb`];
   };
 
-  // Real-size proportional height curve (Joltik ~0.38 tiny, Wailord ~3.45 towering!)
   P.getSpeciesWorldHeight = function (speciesId, extraScale = 1.0) {
     const sp = P.SPECIES && P.SPECIES[speciesId];
     const dm = (sp && sp.height) || HEIGHT_DM[speciesId] || 8;
     const meters = Math.max(0.1, dm / 10);
-    // Smooth sub-linear real ratio preserving unmistakable size contrast without breaking camera bounds
     const baseH = Math.max(0.38, Math.min(3.5, 0.24 + Math.pow(meters, 0.44) * 1.0));
     return baseH * extraScale;
   };
 
   // Lazy GLTF+Draco loader, template cache & GPU disposal!
   let _gltfLoader = null;
-  const _modelCache = new Map();     // key -> { scene, animations }
-  const _modelInflight = new Map();  // key -> Promise
-  const _failedKeys = new Set();
+  let _dracoLoader = null;
+  const _modelCache = new Map();
+  const _modelInflight = new Map();
+  const _failedKeys = new Map();
 
   function getGLTFLoader() {
     if (_gltfLoader || typeof THREE === "undefined" || !THREE.GLTFLoader) return _gltfLoader;
     _gltfLoader = new THREE.GLTFLoader();
     if (THREE.DRACOLoader) {
-      const draco = new THREE.DRACOLoader();
-      draco.setDecoderPath(DRACO_DECODER_PATH);
-      _gltfLoader.setDRACOLoader(draco);
+      _dracoLoader = new THREE.DRACOLoader();
+      _dracoLoader.setDecoderPath(DRACO_DECODER_PATH);
+      _gltfLoader.setDRACOLoader(_dracoLoader);
     }
     return _gltfLoader;
   }
 
+  function recordMissing(key, species, url, status, error, isDecoderError = false) {
+    const entry = { species, url, status, error: String(error || ""), isDecoderError: !!isDecoderError };
+    P.MISSING_3D_MODELS.set(key, entry);
+    P.MODEL_LOAD_LOG.push(Object.assign({ ok: false, ts: Date.now() }, entry));
+    if (typeof console !== "undefined") {
+      if (isDecoderError) console.error(`[DRACO DECODER ERROR] ${species} @ ${url} (HTTP ${status}): ${error}`);
+      else console.warn(`[MODEL FALLBACK] ${species} @ ${url} (HTTP ${status}): ${error}`);
+    }
+  }
+
+  // V19 PART 2: Explicit fetch() for exact HTTP status logging + Draco decode error separation!
   function loadGLBTemplate(urls, cacheKey, labelForMissing) {
-    if (_modelCache.has(cacheKey)) return Promise.resolve(_modelCache.get(cacheKey));
-    if (_failedKeys.has(cacheKey)) return Promise.resolve(null);
+    if (_modelCache.has(cacheKey)) return Promise.resolve({ ok: true, template: _modelCache.get(cacheKey), url: urls[0], status: 200 });
+    if (_failedKeys.has(cacheKey)) return Promise.resolve({ ok: false, template: null, error: _failedKeys.get(cacheKey) });
     if (_modelInflight.has(cacheKey)) return _modelInflight.get(cacheKey);
+
     const loader = getGLTFLoader();
-    if (!loader || !urls.length) {
-      if (labelForMissing) P.MISSING_3D_MODELS.add(labelForMissing);
-      return Promise.resolve(null);
+    if (!loader || typeof fetch !== "function" || !urls.length) {
+      const errObj = { species: labelForMissing, url: urls[0] || "none", status: 0, error: "GLTFLoader or fetch unavailable", isDecoderError: false };
+      recordMissing(cacheKey, labelForMissing, errObj.url, 0, errObj.error, false);
+      _failedKeys.set(cacheKey, errObj);
+      return Promise.resolve({ ok: false, template: null, error: errObj });
     }
 
-    const p = new Promise((resolve) => {
-      let i = 0;
-      const tryNext = () => {
-        if (i >= urls.length) {
-          _failedKeys.add(cacheKey);
-          if (labelForMissing) P.MISSING_3D_MODELS.add(labelForMissing);
-          resolve(null);
-          return;
+    const p = (async () => {
+      let lastErr = null;
+      for (const url of urls) {
+        let res;
+        try {
+          res = await fetch(url, { mode: "cors" });
+        } catch (netErr) {
+          lastErr = { species: labelForMissing, url, status: 0, error: netErr && netErr.message ? netErr.message : "Network/CORS fetch failed", isDecoderError: false };
+          P.MODEL_LOAD_LOG.push(Object.assign({ ok: false, ts: Date.now() }, lastErr));
+          continue;
         }
-        loader.load(
-          urls[i++],
-          (gltf) => {
-            const entry = { scene: gltf.scene, animations: gltf.animations || [] };
-            _modelCache.set(cacheKey, entry);
-            resolve(entry);
-          },
-          undefined,
-          () => tryNext()
-        );
-      };
-      tryNext();
-    }).finally(() => _modelInflight.delete(cacheKey));
+        if (!res || res.status !== 200) {
+          const st = res ? res.status : 0;
+          lastErr = { species: labelForMissing, url, status: st, error: `HTTP ${st}`, isDecoderError: false };
+          P.MODEL_LOAD_LOG.push(Object.assign({ ok: false, ts: Date.now() }, lastErr));
+          continue;
+        }
+        let buf;
+        try {
+          buf = await res.arrayBuffer();
+        } catch (readErr) {
+          lastErr = { species: labelForMissing, url, status: 200, error: readErr.message || "arrayBuffer read failed", isDecoderError: false };
+          continue;
+        }
+        // Decode GLB (separating Draco decoder failures from missing models!)
+        const parsed = await new Promise((resolve) => {
+          try {
+            loader.parse(
+              buf,
+              "",
+              (gltf) => resolve({ ok: true, gltf }),
+              (parseErr) => {
+                const msg = (parseErr && parseErr.message) ? parseErr.message : String(parseErr || "GLTF parse error");
+                const isDec = /draco|decoder|wasm|decompress/i.test(msg);
+                resolve({ ok: false, error: msg, isDecoderError: isDec });
+              }
+            );
+          } catch (syncErr) {
+            const msg = (syncErr && syncErr.message) ? syncErr.message : String(syncErr || "GLTF parse exception");
+            resolve({ ok: false, error: msg, isDecoderError: /draco|decoder|wasm|decompress/i.test(msg) });
+          }
+        });
+        if (parsed.ok) {
+          const entry = { scene: parsed.gltf.scene, animations: parsed.gltf.animations || [], url, status: 200 };
+          _modelCache.set(cacheKey, entry);
+          P.MISSING_3D_MODELS.delete(cacheKey);
+          P.MODEL_LOAD_LOG.push({ species: labelForMissing, url, status: 200, ok: true, error: null, isDecoderError: false, ts: Date.now() });
+          if (typeof console !== "undefined") console.info(`[MODEL OK] ${labelForMissing} @ ${url} (HTTP 200)`);
+          return { ok: true, template: entry, url, status: 200 };
+        }
+        lastErr = { species: labelForMissing, url, status: 200, error: parsed.error, isDecoderError: parsed.isDecoderError };
+        if (parsed.isDecoderError) break; // Do NOT treat decoder errors as missing-model 404s!
+      }
+      _failedKeys.set(cacheKey, lastErr);
+      if (lastErr) recordMissing(cacheKey, lastErr.species, lastErr.url, lastErr.status, lastErr.error, lastErr.isDecoderError);
+      return { ok: false, template: null, error: lastErr };
+    })().finally(() => _modelInflight.delete(cacheKey));
 
     _modelInflight.set(cacheKey, p);
     return p;
   }
 
-  // Preload species GLB models under Part One loading rules so nothing pops in mid-gameplay!
+  // Test load 3 named starter-line models (Bulbasaur 1, Cyndaquil 155, Rowlet 722) to prove Draco decoding!
+  P.testDracoDecoder = async function () {
+    const testIds = ["bulbasaur", "cyndaquil", "rowlet"];
+    const results = [];
+    for (const id of testIds) {
+      const r = await P.ensurePokemonModelReady(id, {});
+      results.push({ species: id, dex: P.SPECIES[id]?.dex, url: r.url, status: r.status, mode: r.mode, isDecoderError: !!r.isDecoderError, reason: r.reason });
+    }
+    P.DRACO_TEST_RESULTS = results;
+    return results;
+  };
+
+  // Preload species GLB models under Part One loading rules!
   P.preloadPokemonModels = function (speciesIds, opts = {}) {
     if (!Array.isArray(speciesIds) || !speciesIds.length) return Promise.resolve([]);
-    const timeoutMs = opts.timeoutMs || 2800;
+    const timeoutMs = opts.timeoutMs || 8000;
     return Promise.all(speciesIds.map((id) => {
-      const urls = P.getPokemonModelUrls(id, opts);
-      const cacheKey = `${id}_${opts.mega ? "m" : opts.gmax ? "g" : "n"}_${opts.shiny ? "s" : "r"}`;
+      P._pinnedSpecies.add(id);
       return Promise.race([
-        loadGLBTemplate(urls, cacheKey, id),
-        new Promise((r) => setTimeout(() => r(null), timeoutMs))
+        P.ensurePokemonModelReady(id, opts),
+        new Promise((r) => setTimeout(() => r({ ok: false, mode: "timeout", reason: "preload timeout" }), timeoutMs))
       ]);
     }));
   };
 
-  // Release unused GPU geometries/materials/textures from cache when leaving areas/battles!
+  // V19 PART 3: Never-an-empty-box resolver! Chain: (1) 3D GLB -> (2) Animated Sprite -> (3) Static Sprite!
+  P.ensurePokemonModelReady = async function (speciesId, opts = {}) {
+    const o = (typeof opts === "boolean") ? { shiny: opts } : (opts || {});
+    const sp = P.SPECIES && P.SPECIES[speciesId];
+    if (!sp) return { mode: "none", step: 0, reason: "unknown species" };
+    if (P.PRESENTATION_MODE === "2d") {
+      const info = { step: "revert-2d", mode: "sprite-2d", url: P.SPRITE_ANIM(sp.dex), status: 200, reason: "PRESENTATION_MODE=2d" };
+      P.CHAIN_AUDIT[speciesId] = info;
+      return info;
+    }
+    const cacheKey = `${speciesId}_${o.mega ? "m" + (o.megaSuffix || "") : o.gmax ? "g" : "n"}_${o.shiny ? "s" : "r"}`;
+    const formTag = `${speciesId}${o.mega ? "-mega" + (o.megaSuffix || "") : ""}${o.gmax ? "-gmax" : ""}${o.shiny ? "-shiny" : ""}`;
+    const urls = P.getPokemonModelUrls(speciesId, o);
+    const glbRes = await loadGLBTemplate(urls, cacheKey, formTag);
+    if (glbRes && glbRes.ok) {
+      const info = { step: 1, mode: "glb", url: glbRes.url, status: 200, reason: "3D GLB loaded & decoded" };
+      P.CHAIN_AUDIT[speciesId] = info;
+      return info;
+    }
+    const err = glbRes && glbRes.error;
+    // Step 2: Animated sprite (back for player!)
+    const animUrl = o.backView && P.SPRITE_BACK_ANIM ? P.SPRITE_BACK_ANIM(sp.dex) : P.SPRITE_ANIM(sp.dex);
+    const info = {
+      step: sp.dex <= 649 ? 2 : 3,
+      mode: sp.dex <= 649 ? "sprite-anim" : "sprite-static",
+      url: (err && err.url) || urls[0] || animUrl,
+      status: err ? err.status : 0,
+      isDecoderError: !!(err && err.isDecoderError),
+      reason: err ? err.error : "GLB unavailable"
+    };
+    P.CHAIN_AUDIT[speciesId] = info;
+    return info;
+  };
+
+  // Release unused GPU geometries/materials/textures (NEVER evicts pinned starter/Route 1 models!)
   P.releaseUnusedModels = function (keepSpeciesSet) {
     const keep = keepSpeciesSet instanceof Set ? keepSpeciesSet : new Set(keepSpeciesSet || []);
     let freed = 0;
     for (const [k, entry] of _modelCache.entries()) {
       const spId = k.split("_")[0];
-      if (keep.has(spId)) continue;
+      if (keep.has(spId) || P._pinnedSpecies.has(spId)) continue;
       if (entry && entry.scene) {
         entry.scene.traverse((o) => {
           if (o.geometry && o.geometry.dispose) o.geometry.dispose();
@@ -4061,17 +4152,31 @@ window.POKE = window.POKE || {};
     return freed;
   };
 
-  // Narrow fallback: official animated/artwork PokeAPI sprite billboard (rear view for player in battle!)
+  // Clean Poké Ball entrance state (Part 3: NEVER an empty box while resolving!)
+  function makeLoadingPokeball(targetH) {
+    if (typeof THREE === "undefined") return null;
+    const grp = new THREE.Group();
+    const r = Math.max(0.24, Math.min(0.45, targetH * 0.34));
+    const top = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), P.getMat(0xef4444, 0.25, 0.1));
+    const bot = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), P.getMat(0xffffff, 0.25, 0.1));
+    const band = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.12, 8, 18), P.getMat(0x111827, 0.4));
+    band.rotation.x = Math.PI / 2;
+    grp.add(top, bot, band);
+    grp.position.y = r + 0.08;
+    return grp;
+  }
+
+  // Fallback sprite billboard (Step 2 animated -> Step 3 static; backView for player!)
   function makeSpriteBillboard(speciesId, targetH, fading, shiny, backView = false) {
     const sp = P.SPECIES && P.SPECIES[speciesId];
     if (!sp || typeof THREE === "undefined") return null;
     const urls = backView
       ? (shiny
-          ? [sp.dex <= 649 && P.SPRITE_SHINY_BACK_ANIM ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC && P.SPRITE_SHINY_BACK_STATIC(sp.dex)]
+          ? [sp.dex <= 649 && P.SPRITE_SHINY_BACK_ANIM ? P.SPRITE_SHINY_BACK_ANIM(sp.dex) : null, P.SPRITE_SHINY_BACK_STATIC && P.SPRITE_SHINY_BACK_STATIC(sp.dex), P.SPRITE_BACK_STATIC && P.SPRITE_BACK_STATIC(sp.dex)]
           : [sp.dex <= 649 && P.SPRITE_BACK_ANIM ? P.SPRITE_BACK_ANIM(sp.dex) : null, P.SPRITE_BACK_STATIC && P.SPRITE_BACK_STATIC(sp.dex)]
         ).filter(Boolean)
       : (shiny
-          ? [sp.dex <= 649 && P.SPRITE_SHINY_ANIM ? P.SPRITE_SHINY_ANIM(sp.dex) : null, P.SPRITE_SHINY_ART && P.SPRITE_SHINY_ART(sp.dex), P.SPRITE_ART && P.SPRITE_ART(sp.dex)]
+          ? [sp.dex <= 649 && P.SPRITE_SHINY_ANIM ? P.SPRITE_SHINY_ANIM(sp.dex) : null, P.SPRITE_SHINY_STATIC && P.SPRITE_SHINY_STATIC(sp.dex), P.SPRITE_ART && P.SPRITE_ART(sp.dex)]
           : [sp.dex <= 649 && P.SPRITE_ANIM ? P.SPRITE_ANIM(sp.dex) : null, P.SPRITE_ART && P.SPRITE_ART(sp.dex), P.SPRITE_FRONT_STATIC && P.SPRITE_FRONT_STATIC(sp.dex)]
         ).filter(Boolean);
 
@@ -4095,7 +4200,6 @@ window.POKE = window.POKE || {};
           const img = tex.image;
           if (img && img.width && img.height) {
             const aspect = img.width / Math.max(1, img.height);
-            // Locked ONCE on initial sprite texture load (anchored bottom-center!)
             spr.scale.set(targetH * Math.max(0.75, Math.min(1.45, aspect)), targetH, 1);
           }
         },
@@ -4121,7 +4225,6 @@ window.POKE = window.POKE || {};
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     box.getSize(size);
-    // V16 FIX 12: Scale computed ONCE from measured bounding box & locked forever!
     const lockedScale = targetH / Math.max(0.05, size.y);
     model.scale.setScalar(lockedScale);
     model.updateMatrixWorld(true);
@@ -4165,14 +4268,27 @@ window.POKE = window.POKE || {};
     const shadow = P.makeContactShadow(Math.max(0.28, targetH * 0.42));
     if (shadow) root.add(shadow);
 
-    // Mount upright official sprite billboard narrowly until/unless GLB is cached or loads
     const formTag = `${speciesId}${o.mega ? "-mega" + (o.megaSuffix || "") : ""}${o.gmax ? "-gmax" : ""}${shiny ? "-shiny" : ""}`;
     const cacheKey = `${speciesId}_${o.mega ? "m" + (o.megaSuffix || "") : o.gmax ? "g" : "n"}_${shiny ? "s" : "r"}`;
     const urls = P.getPokemonModelUrls(speciesId, o);
 
+    root.userData = {
+      speciesId, formTag, shiny, targetH, bodyType, state: "idle",
+      phase: Math.random() * 6, mixer: null, clips: {}, glbModel: null, billboard: null, loaderBall: null,
+      lockedScale: 1.0, timer: 0, mode: "pending", animOpacity: 1.0
+    };
+
+    const mountBillboard = () => {
+      if (root.userData.loaderBall) { root.remove(root.userData.loaderBall); root.userData.loaderBall = null; }
+      const bb = makeSpriteBillboard(speciesId, targetH, fading, shiny, backView);
+      if (bb) { root.add(bb); root.userData.billboard = bb; }
+      root.userData.mode = "sprite";
+    };
+
     const mountGLB = (template) => {
+      if (root.userData.loaderBall) { root.remove(root.userData.loaderBall); root.userData.loaderBall = null; }
+      if (root.userData.billboard)  { root.remove(root.userData.billboard);  root.userData.billboard = null; }
       const { model, mixer, clips, lockedScale } = cloneAndGroundGLB(template, targetH, fading);
-      if (root.userData.billboard) { root.remove(root.userData.billboard); root.userData.billboard = null; }
       root.add(model);
       root.userData.glbModel = model;
       root.userData.mixer = mixer;
@@ -4181,23 +4297,25 @@ window.POKE = window.POKE || {};
       root.userData.mode = "glb";
     };
 
-    root.userData = {
-      speciesId, formTag, shiny, targetH, bodyType, state: "idle",
-      phase: Math.random() * 6, mixer: null, clips: {}, glbModel: null, billboard: null,
-      lockedScale: 1.0, timer: 0, mode: "pending", animOpacity: 1.0
-    };
+    // Part 6: Single 2D Revert Switch!
+    if (P.PRESENTATION_MODE === "2d") {
+      mountBillboard();
+      return root;
+    }
 
-    // Instant mount if template already preloaded (ZERO pop-in!)
+    // Instant mount if preloaded (ZERO pop-in, ZERO sprite flash!)
     if (_modelCache.has(cacheKey)) {
       mountGLB(_modelCache.get(cacheKey));
-    } else {
-      const billboard = makeSpriteBillboard(speciesId, targetH, fading, shiny, backView);
-      if (billboard) { root.add(billboard); root.userData.billboard = billboard; root.userData.mode = "billboard"; }
-      loadGLBTemplate(urls, cacheKey, formTag).then((template) => {
-        if (!template) return;
-        mountGLB(template);
-      });
+      return root;
     }
+
+    // Part 3: While resolving, show a 3D Poké Ball entrance state — NEVER an empty slot or premature sprite!
+    const ball = makeLoadingPokeball(targetH);
+    if (ball) { root.add(ball); root.userData.loaderBall = ball; }
+    loadGLBTemplate(urls, cacheKey, formTag).then((res) => {
+      if (res && res.ok && res.template) mountGLB(res.template);
+      else mountBillboard(); // Only falls back AFTER logged failure!
+    });
 
     return root;
   };
@@ -6978,9 +7096,10 @@ window.POKE = window.POKE || {};
     playerYaw: Math.atan2(2.15 - (-1.35), -3.2 - 1.35), // HARD RULE: back ALWAYS to camera, facing foe!
     enemyYaw:  Math.atan2(-1.35 - 2.15, 1.35 - (-3.2)), // HARD RULE: front ALWAYS facing player!
     animState: { player: null, enemy: null },
-    isDouble: false, running: false, _pk: null, _ek: null,
+    isDouble: false, running: false, backdropReady: false, _pk: null, _ek: null,
     start(container, biome, playerMon, enemyMon, opts = {}) {
-      if (!container || typeof THREE === "undefined" || !P.buildPokemon3D) return false;
+      if (!container || typeof THREE === "undefined" || !P.buildPokemon3D) { this.backdropReady = false; return false; }
+      this.backdropReady = false;
       this.isDouble = !!opts.isDouble;
       const w = container.clientWidth || 880, h = container.clientHeight || 420;
       if (!this.renderer) {
@@ -6996,21 +7115,33 @@ window.POKE = window.POKE || {};
       container.appendChild(this.renderer.domElement);
 
       const bCols = {
-        hearth:   { sky: 0x8fd0ff, ground: 0x6dbe45, path: 0xc9a26b, cliff: 0x9c6e44, fog: 0xe3f3d8 },
-        forest:   { sky: 0x9fd3b8, ground: 0x52993b, path: 0xb08a58, cliff: 0x7d583a, fog: 0xc8e4cb },
-        coast:    { sky: 0x8ad6ff, ground: 0x76c454, path: 0xe7cf9c, cliff: 0xa68964, fog: 0xd6f0fa },
-        desert:   { sky: 0xfad39b, ground: 0xe3b875, path: 0xf2cd8f, cliff: 0xb87a42, fog: 0xfbe5c2 },
-        cave:     { sky: 0x2c241d, ground: 0x6e6051, path: 0x8f7e6a, cliff: 0x4f4338, fog: 0x362d25 },
-        snow:     { sky: 0xd4e8fa, ground: 0xe6f2fc, path: 0xc2d5e8, cliff: 0x758599, fog: 0xeaf3fc },
-        interior: { sky: 0xf0e6d2, ground: 0xdccaa8, path: 0xc2a67a, cliff: 0x8c7054, fog: 0xece1cc },
-        league:   { sky: 0x312e81, ground: 0xe2e8f0, path: 0xf59e0b, cliff: 0x475569, fog: 0x4338ca }
+        hearth:   { skyTop: "#38bdf8", skyBot: "#dbeafe", bg: 0x7dd3fc, ground: 0x6dbe45, path: 0xc9a26b, cliff: 0x9c6e44, fog: 0xdcf4d8 },
+        forest:   { skyTop: "#34d399", skyBot: "#d1fae5", bg: 0x86efac, ground: 0x52993b, path: 0xb08a58, cliff: 0x7d583a, fog: 0xc8e4cb },
+        coast:    { skyTop: "#0284c7", skyBot: "#bae6fd", bg: 0x7dd3fc, ground: 0x76c454, path: 0xe7cf9c, cliff: 0xa68964, fog: 0xcdeefa },
+        desert:   { skyTop: "#f59e0b", skyBot: "#fef3c7", bg: 0xfcd34d, ground: 0xe3b875, path: 0xf2cd8f, cliff: 0xb87a42, fog: 0xfce6bf },
+        cave:     { skyTop: "#1e1b4b", skyBot: "#475569", bg: 0x2c241d, ground: 0x6e6051, path: 0x8f7e6a, cliff: 0x4f4338, fog: 0x3b3129 },
+        snow:     { skyTop: "#60a5fa", skyBot: "#f0f9ff", bg: 0xbfdbfe, ground: 0xe6f2fc, path: 0xc2d5e8, cliff: 0x758599, fog: 0xe0effc },
+        interior: { skyTop: "#1d4ed8", skyBot: "#dbeafe", bg: 0x3b82f6, ground: 0x475569, path: 0x94a3b8, cliff: 0x64748b, fog: 0xbfdbfe },
+        league:   { skyTop: "#1e1b4b", skyBot: "#6366f1", bg: 0x312e81, ground: 0x334155, path: 0xf59e0b, cliff: 0x475569, fog: 0x4338ca }
       };
       const c = bCols[biome] || bCols.hearth;
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(c.sky);
-      this.scene.fog = new THREE.Fog(c.fog, 13, 34);
+      // V19 PART 4: Area sky color (NOT default beige!) + pulled-back fog (never bleaches Pokémon/ground/mid-distance!)
+      this.scene.background = new THREE.Color(c.bg);
+      this.scene.fog = new THREE.Fog(c.fog, 32, 85);
 
-      this.camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 80);
+      // Gradient Sky Dome in area colors
+      const skyC = document.createElement("canvas"); skyC.width = 16; skyC.height = 128;
+      const sg = skyC.getContext("2d");
+      const grad = sg.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, c.skyTop); grad.addColorStop(1, c.skyBot);
+      sg.fillStyle = grad; sg.fillRect(0, 0, 16, 128);
+      const skyTex = new THREE.CanvasTexture(skyC);
+      if (THREE.sRGBEncoding) skyTex.encoding = THREE.sRGBEncoding;
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(52, 18, 12), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
+      this.scene.add(dome);
+
+      this.camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 100);
       this.camera.position.set(-2.3, 1.9, 5.2);
       this.camera.lookAt(0.75, 0.95, -2.1);
 
@@ -7019,11 +7150,13 @@ window.POKE = window.POKE || {};
       sun.position.set(8, 16, 10); sun.castShadow = true;
       this.scene.add(sun);
 
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), new THREE.MeshStandardMaterial({ color: c.ground, roughness: 0.9 }));
+      const gTex = P.World && P.World._makeTileFloorTex ? P.World._makeTileFloorTex(biome === "interior" ? "#f1f5f9" : (biome === "desert" ? "#e8bd7a" : "#6dbe45"), biome === "interior" ? "#cbd5e1" : (biome === "desert" ? "#d9aa62" : "#5ea83a"), 8) : null;
+      const pTex = P.World && P.World._makeStoneTex ? P.World._makeStoneTex(biome === "interior" ? 0xe2e8f0 : c.path) : null;
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(54, 54), new THREE.MeshStandardMaterial({ color: gTex ? 0xffffff : c.ground, map: gTex || null, roughness: 0.9 }));
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; this.scene.add(ground);
-      const padP = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.7, 0.08, 24), new THREE.MeshStandardMaterial({ color: c.path, roughness: 0.92 }));
+      const padP = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.7, 0.08, 24), new THREE.MeshStandardMaterial({ color: pTex ? 0xffffff : c.path, map: pTex || null, roughness: 0.92 }));
       padP.position.set(-1.35, 0.02, 1.35); padP.receiveShadow = true; this.scene.add(padP);
-      const padE = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.85, 0.34, 24), new THREE.MeshStandardMaterial({ color: c.path, roughness: 0.92 }));
+      const padE = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.85, 0.34, 24), new THREE.MeshStandardMaterial({ color: pTex ? 0xffffff : c.path, map: pTex || null, roughness: 0.92 }));
       padE.position.set(2.15, 0.15, -3.2); padE.receiveShadow = true; this.scene.add(padE);
 
       const cliffTex = P.World && P.World._makeCliffStrataTex ? P.World._makeCliffStrataTex() : null;
@@ -7076,6 +7209,7 @@ window.POKE = window.POKE || {};
       this.syncMons(playerMon, enemyMon, opts.playerPartner, opts.enemyPartner);
 
       this.running = true;
+      this.backdropReady = true;
       if (this.raf) cancelAnimationFrame(this.raf);
       const tick = (t) => {
         if (!this.running) return;
@@ -7180,7 +7314,7 @@ window.POKE = window.POKE || {};
       };
     },
     stop() {
-      this.running = false; this._pk = null; this._ek = null;
+      this.running = false; this.backdropReady = false; this._pk = null; this._ek = null;
       this.playerModel2 = null; this.enemyModel2 = null;
       this.animState = { player: null, enemy: null };
       if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
@@ -7402,25 +7536,37 @@ window.POKE = window.POKE || {};
       // Mark enemy as seen in Pokedex
       this.markSeen(this.getEnemyMon().species);
 
-      // V13 FIX 5B: Battle Start Swirl Transition + Trainer Poké Ball Throw!
+      // V19 PART 2 & 4: Pre-battle readiness gate — HOLD swirl transition until BOTH models & backdrop are confirmed!
       const els = this.els();
       if (P.Audio) P.Audio.playMusic("battle");
       const swirl = document.getElementById("battleSwirl");
-      if (swirl) {
-        swirl.classList.add("active");
-        await sleep(580);
-        swirl.classList.remove("active");
+      if (swirl) swirl.classList.add("active");
+      const pmInit = this.getPlayerMon(), emInit = this.getEnemyMon();
+      if (P.ensurePokemonModelReady) {
+        const preloads = [
+          P.ensurePokemonModelReady(pmInit.species, { backView: true, shiny: !!pmInit.shiny }),
+          P.ensurePokemonModelReady(emInit.species, { backView: false, shiny: !!emInit.shiny })
+        ];
+        if (this.isDouble) {
+          const p2 = this.state.party[this.playerIdx + 1];
+          const e2 = this.enemyTeam[this.enemyIdx + 1];
+          if (p2) preloads.push(P.ensurePokemonModelReady(p2.species, { backView: true, shiny: !!p2.shiny }));
+          if (e2) preloads.push(P.ensurePokemonModelReady(e2.species, { backView: false, shiny: !!e2.shiny }));
+        }
+        await Promise.all(preloads);
       }
-      els.flash.classList.add("active");
-      await sleep(240);
-      els.flash.classList.remove("active");
       els.screen.classList.add("open");
-      const use3d = P.Battle3D && P.Battle3D.start(els.arena3d, this.biome, this.getPlayerMon(), this.getEnemyMon(), {
+      const use3d = P.Battle3D && P.Battle3D.start(els.arena3d, this.biome, pmInit, emInit, {
         isDouble: this.isDouble,
         playerPartner: this.isDouble ? this.state.party[this.playerIdx + 1] : null,
         enemyPartner: this.isDouble ? this.enemyTeam[this.enemyIdx + 1] : null
       });
       els.screen.classList.toggle("has-3d", !!use3d);
+      await sleep(360);
+      if (swirl) swirl.classList.remove("active");
+      els.flash.classList.add("active");
+      await sleep(220);
+      els.flash.classList.remove("active");
       if (els.tutBanner) {
         if (this.tutorialMode) { els.tutBanner.textContent = "Tutorial: Open BATTLE and choose a move to attack!"; els.tutBanner.style.display = "block"; }
         else if (this.catchDemo) { els.tutBanner.textContent = "Catching Tip: Weaken wild Pokémon first — Sleep & better Balls boost odds!"; els.tutBanner.style.display = "block"; }
@@ -8670,6 +8816,25 @@ window.POKE = window.POKE || {};
       return { playerStarter, rivalStarter, strategy, trials, wins, winRate: +(wins / trials * 100).toFixed(1) };
     },
 
+    // V19 ACCEPTANCE TEST: Rowlet (722) vs Cyndaquil (155) in a grassy clearing!
+    startAcceptanceTest(gameState) {
+      const base = gameState || (P.Game && P.Game.state) || {};
+      const rowlet = P.makeMon("rowlet", 5, { isPrologueStarter: true });
+      const cyndaquil = P.makeMon("cyndaquil", 5, { wild: true });
+      const testState = Object.assign({}, base, {
+        party: [rowlet],
+        bag: base.bag || { pokeball: 10 },
+        seen: Array.isArray(base.seen) ? base.seen.slice() : [],
+        caught: Array.isArray(base.caught) ? base.caught.slice() : []
+      });
+      return this.start({
+        gameState: testState,
+        enemyTeam: [cyndaquil],
+        biome: "hearth",
+        onFinish: () => {}
+      });
+    },
+
     close(result) {
       // Revert Mega Evolved, Dynamaxed & Terastallized party members cleanly
       if (this.state && this.state.party) {
@@ -9109,10 +9274,13 @@ window.POKE = window.POKE || {};
         return Promise.resolve();
       }]);
 
-      // 4. Preload starter & Route 1/2 REAL 3D GLB models + fallback sprites + PokéAPI hydration!
-      const warmSpecies = ["bulbasaur","charmander","squirtle","chespin","fennekin","froakie","pidgey","starly","bidoof","sentret","hoppip","fletchling","wooloo","chansey","solgaleo","lunala"];
+      // 4. Preload starter, Acceptance Test (Rowlet 722 & Cyndaquil 155), & Route 1 3D GLB models!
+      const warmSpecies = ["bulbasaur","charmander","squirtle","cyndaquil","rowlet","chespin","fennekin","froakie","pikachu","eevee","pidgey","starly","bidoof","sentret","hoppip","fletchling","wooloo","chansey","solgaleo","lunala"];
       if (P.preloadPokemonModels) {
-        tasks.push(["Preloading starting area & starter 3D .glb models...", () => P.preloadPokemonModels(warmSpecies, { timeoutMs: 2400 })]);
+        tasks.push(["Preloading starter & Route 1 3D .glb models...", () => P.preloadPokemonModels(warmSpecies, { timeoutMs: 8000 })]);
+      }
+      if (P.testDracoDecoder) {
+        tasks.push(["Testing Draco 3D decoder (Bulbasaur/Cyndaquil/Rowlet)...", () => P.testDracoDecoder()]);
       }
       warmSpecies.forEach((spId) => {
         tasks.push([`Preloading ${P.SPECIES[spId]?.name || spId}...`, () => new Promise((res) => {
